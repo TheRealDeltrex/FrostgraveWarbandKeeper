@@ -3208,7 +3208,6 @@ def main() -> None:
     port = int(os.environ.get("PORT", 5000))
     if paths.is_frozen():
         url = f"http://127.0.0.1:{port}/"
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
         from waitress import serve
 
         threading.Thread(
@@ -3217,6 +3216,25 @@ def main() -> None:
             kwargs={"host": "127.0.0.1", "port": port},
             daemon=True,
         ).start()
+
+        # Windows opens its own app window unless --browser or FWK_NO_WINDOW=1
+        # asks for the old browser tab plus tray icon.
+        if (
+            sys.platform.startswith("win")
+            and "--browser" not in sys.argv
+            and os.environ.get("FWK_NO_WINDOW") != "1"
+        ):
+            try:
+                import desktop_window
+
+                if desktop_window.run("127.0.0.1", port):
+                    os._exit(0)  # window closed: stop the server thread too
+            except Exception as exc:
+                # Last-resort guard: pythonnet/WebView2 setups vary by machine
+                # and fail in ways we can't enumerate. The browser still works.
+                logger.warning("App window unavailable, using the browser: %s", exc, exc_info=True)
+
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
 
         import idle_watchdog
 

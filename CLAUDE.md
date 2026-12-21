@@ -35,7 +35,8 @@ Four layers, strictly ordered — each may depend on those above it, never below
 4. **`app.py`** — Flask routes and Jinja context. Thin: parse request, call the layers, render.
 
 Supporting: `game_content.py` (cached loaders for `data/`), `paths.py` (bundle vs. user data
-dir), `pdf_export.py` (fpdf2 roster), `tray.py` / `idle_watchdog.py` (packaged exe only).
+dir), `pdf_export.py` (fpdf2 roster), `desktop_window.py` / `tray.py` / `idle_watchdog.py` (packaged
+exe only: Windows opens a WebView2 window, falling back to browser plus tray if that fails).
 
 ## Core patterns
 
@@ -132,7 +133,7 @@ a throwaway temp dir outside the repo and a non-default `PORT`, inline in a subs
 ```
 
 Don't remove `paths.set_user_data_dir()`'s refusal under `FWK_DATA_DIR` (docstring has why).
-The exe honours the same vars plus `BROWSER=/nonexistent`. Stop a test server by the PID on
+The exe honours the same vars plus `BROWSER=/nonexistent` and `FWK_NO_WINDOW=1` (or `--browser`). Stop a test server by the PID on
 its port; **never kill by process name** — the user runs a real instance on 5000. No debugger
 by default (`FWK_DEBUG=1` opts in). Reach it as `127.0.0.1`/`localhost`, else 403.
 

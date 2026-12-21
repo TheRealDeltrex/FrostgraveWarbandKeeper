@@ -46,10 +46,14 @@ def app_version() -> str:
         return ""
 
 
-def _config_path() -> Path:
+def config_dir() -> Path:
     appdata = os.environ.get("APPDATA")
     base = Path(appdata) if appdata else Path.home() / ".config"
-    return base / APP_NAME / "config.json"
+    return base / APP_NAME
+
+
+def _config_path() -> Path:
+    return config_dir() / "config.json"
 
 
 def load_config() -> dict:

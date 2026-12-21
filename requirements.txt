@@ -3,3 +3,4 @@ fpdf2>=2.7.0
 Pillow>=10.0.0
 waitress>=3.0.0
 pystray>=0.19.5
+pywebview>=6.0; sys_platform == "win32"

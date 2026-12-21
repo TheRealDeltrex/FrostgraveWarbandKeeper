@@ -36,7 +36,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tray"],
+    excludes=["tray", "desktop_window", "webview"],
     noarchive=False,
     cipher=block_cipher,
 )
