@@ -3351,6 +3351,17 @@ CREATION_SOURCE_BOOK_OPTIONS = [
 CUSTOM_SOLDIER_SOURCE = "Custom"
 CUSTOM_SOLDIER_PREFIX = "custom_"
 
+# User-defined spells (warband_store keeps their library). The id has no "::",
+# so find_spell() never resolves one; go through warband_store.resolve_spell().
+CUSTOM_SPELL_SOURCE = "Custom"
+CUSTOM_SPELL_PREFIX = "customspell_"
+
+
+def is_custom_spell(spell: dict) -> bool:
+    """True for a custom spell. It may share a book spell's name, so anything
+    looked up by name (text, flourishes, effect area) must check this first."""
+    return str(spell.get("id") or "").startswith(CUSTOM_SPELL_PREFIX)
+
 
 def soldier_list_for_ui() -> list[dict]:
     rows = [

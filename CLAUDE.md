@@ -50,6 +50,12 @@ Custom types use the current data folder's library when available and that warba
 definition otherwise. Use `get_soldier(type_key, wb)` for roster lookups. Only the data folder's
 active custom types are hireable. Reducing a type's slot count requires clearing affected slots.
 
+**Custom spells** live in the data folder's `custom_spells.json`; resolve ids with
+`resolve_spell()`, not `find_spell()`. A wizard's entry carries the whole spell, refreshed from the
+library on load, so deleting one never strips it. Check `is_custom_spell()` before any lookup by
+spell name. A new library file also goes in `LIBRARY_FILES` in `docs/app/index.html`, or the
+online version loses it on refresh.
+
 **Bookkeeping, not rule enforcement.** The app records what a group decides. Dice rolls are
 optional, mechanics stay circumventable (hand-edit gold, leave a Pact via the state dropdown),
 and a rule the player is breaking gets a warning and a confirm, not a refusal. Never a

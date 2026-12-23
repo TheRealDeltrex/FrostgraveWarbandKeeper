@@ -35,6 +35,7 @@ from frostgrave_data import (
     animal_companion_type_keys,
     construct_type_keys,
     format_stat,
+    is_custom_spell,
     spell_area,
     unused_xp,
 )
@@ -690,7 +691,7 @@ def build_warband_pdf(wb: dict) -> bytes:
             # Effect area rides in the Type cell rather than a column of its
             # own: only a minority of spells have one, so a separate column was
             # mostly empty while squeezing the four that are never blank.
-            area = spell_area(str(sp.get("name", "")))
+            area = "" if is_custom_spell(sp) else spell_area(str(sp.get("name", "")))
             spell_type = str(sp.get("type", ""))
             row = [
                 str(sp.get("name", "")),

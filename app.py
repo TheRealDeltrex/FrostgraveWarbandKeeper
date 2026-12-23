@@ -48,6 +48,7 @@ from frostgrave_data import (
     CARGO_TRANSPORT_COST,
     COMPONENT_POUCH_CAPACITY,
     CREATION_SOURCE_BOOK_OPTIONS,
+    CUSTOM_SPELL_SOURCE,
     EDITION1_LOOT_GOLD_VALUE,
     entry_sources,
     FIN_DALKA_BASE_SELL,
@@ -236,10 +237,13 @@ from warband_store import (
     consume_wilderness_supplies_half,
     consume_wilderness_supplies_none,
     create_custom_soldier,
+    create_custom_spell,
     create_warband,
     custom_soldier_list,
+    custom_spell_list,
     default_homerules,
     delete_custom_soldier,
+    delete_custom_spell,
     delete_warband,
     destroy_homunculus,
     discard_component,
@@ -346,6 +350,7 @@ from warband_store import (
     unlock_fin_dalka_spell,
     unmounted_effective_stats,
     update_custom_soldier,
+    update_custom_spell,
     update_homerules,
     upgrade_firearm,
     use_component,
@@ -1258,9 +1263,10 @@ def warband_view(warband_id: str) -> str:
     # never hidden from the wizard's own list, even if their book is later
     # switched off — that would read as the app deleting a learned spell.
     symmetric = school_symmetry(wb)
+    custom_spells = custom_spell_list()
     learnable = [
         {**s, "effective_cn": s["cn"] + cn_penalty(wschool, s["school"], symmetric)}
-        for s in all_spells_flat()
+        for s in [*all_spells_flat(), *custom_spells]
         if s["id"] not in known and expansions.spell_available(wb, s, wb_sources)
     ]
     wiz_spells = (wb.get("wizard") or {}).get("spells") or []
@@ -1600,6 +1606,8 @@ def warband_view(warband_id: str) -> str:
         hireable=hireable,
         special_hireable=special_hireable,
         custom_hireable=custom_hireable,
+        custom_spells=[{**s, "known": s["id"] in known} for s in custom_spells],
+        custom_spell_schools=list(SPELLS),
         summoned_catalog=summoned_catalog,
         temporary_catalog=temporary_catalog,
         known_spell_names=wb_spells,
@@ -1745,7 +1753,9 @@ def warband_view(warband_id: str) -> str:
         # source gating as everything else — a warband with a book off should not
         # be offered a Scroll of Lichdom.
         spell_names=sorted(
-            {s["name"] for s in all_spells_flat() if s["source"] in wb_sources}, key=str.lower
+            {s["name"] for s in all_spells_flat() if s["source"] in wb_sources}
+            | {s["name"] for s in custom_spells},
+            key=str.lower,
         ),
         # Write Scroll writes "a spell the caster knows, or one they own the
         # grimoire for" (Core Rules p.135) and nothing else, so its dropdown
@@ -1756,8 +1766,8 @@ def warband_view(warband_id: str) -> str:
         grimoire_only_spell_names=sorted(
             {
                 s["name"]
-                for s in all_spells_flat()
-                if s["source"] in wb_sources
+                for s in [*all_spells_flat(), *custom_spells]
+                if s["source"] in wb_sources | {CUSTOM_SPELL_SOURCE}
                 and s["name"].lower() in expansions.vault_grimoire_spells(wb)
                 and s["name"] not in known_spell_names(wb)
             },
@@ -1812,7 +1822,9 @@ def warband_view(warband_id: str) -> str:
             # "(Common items)" suffix would be noise in the vault.
             "no_suffix_books": [COMMON_ITEMS_BOOK],
             "spell_names": sorted(
-                {s["name"] for s in all_spells_flat() if s["source"] in wb_sources}, key=str.lower
+                {s["name"] for s in all_spells_flat() if s["source"] in wb_sources}
+                | {s["name"] for s in custom_spells},
+                key=str.lower,
             ),
             # A potion composes to its own name ("Potion of Healing"), not
             # "Lesser Potion: Potion of Healing" the way a grimoire does — the
@@ -2689,6 +2701,24 @@ def _act_add_spell(wb: dict) -> tuple[bool, str]:
 @register_action("remove_spell")
 def _act_remove_spell(wb: dict) -> tuple[bool, str]:
     return remove_spell(wb, request.form.get("spell_id") or "")
+
+
+@register_action("create_custom_spell")
+def _act_create_custom_spell(wb: dict) -> tuple[bool, str]:
+    ok, msg, key = create_custom_spell(request.form.to_dict())
+    if ok and request.form.get("add_to_wizard"):
+        return True, f"{msg} {add_spell(wb, key)[1]}"
+    return ok, msg
+
+
+@register_action("update_custom_spell")
+def _act_update_custom_spell(wb: dict) -> tuple[bool, str]:
+    return update_custom_spell(wb, request.form.get("spell_key") or "", request.form.to_dict())
+
+
+@register_action("delete_custom_spell")
+def _act_delete_custom_spell(wb: dict) -> tuple[bool, str]:
+    return delete_custom_spell(request.form.get("spell_key") or "")
 
 
 @register_action("reorder_soldiers")

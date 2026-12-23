@@ -68,6 +68,7 @@ from frostgrave_data import (
     construct_type_keys,
     get_soldier,
     giant_blooded_eligible_type_keys,
+    is_custom_spell,
 )
 
 # Internal sentinel for an "unlimited" wizard level cap — plain int rather than
@@ -1394,7 +1395,7 @@ def learnable_flourishes(wb: dict) -> list[dict]:
     held = vault_grimoire_spells(wb)
     out = []
     for sp in (wb.get("wizard") or {}).get("spells") or []:
-        codex = game_content.spell_codex_view(sp.get("name", ""))
+        codex = None if is_custom_spell(sp) else game_content.spell_codex_view(sp.get("name", ""))
         if not codex:
             continue
         learned = set(sp.get("flourishes") or [])
@@ -1535,7 +1536,7 @@ def spell_available(wb: dict, spell: dict, sources: set[str]) -> bool:
     `sources` is warband_store.enabled_sources(wb), passed in rather than looked
     up so this module stays free of the persistence layer.
     """
-    if spell.get("source", "Core Rules") not in sources:
+    if not is_custom_spell(spell) and spell.get("source", "Core Rules") not in sources:
         return False
     return spell_state_block(wb, spell) is None
 

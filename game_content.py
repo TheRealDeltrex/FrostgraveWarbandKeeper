@@ -7,7 +7,7 @@ import logging
 from functools import lru_cache
 
 import paths
-from frostgrave_data import animal_companion_type_keys
+from frostgrave_data import animal_companion_type_keys, is_custom_spell
 
 DATA = paths.bundle_dir() / "data"
 logger = logging.getLogger(__name__)
@@ -830,6 +830,10 @@ def enrich_spells_with_descriptions(spells: list[dict], enabled: set[str] | None
     out = []
     for sp in spells:
         row = dict(sp)
+        if is_custom_spell(sp):
+            row["description"] = sp.get("description") or "No description available."
+            out.append(row)
+            continue
         name = sp.get("name", "")
         school = sp.get("school", "")
         text = descs.get(f"{school}::{name}") or descs.get(name, "")

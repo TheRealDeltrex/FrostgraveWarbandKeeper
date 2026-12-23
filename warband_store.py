@@ -47,6 +47,8 @@ from frostgrave_data import (
     CONSTRUCT_SOLDIER_TYPE_KEYS,
     CUSTOM_SOLDIER_PREFIX,
     CUSTOM_SOLDIER_SOURCE,
+    CUSTOM_SPELL_PREFIX,
+    CUSTOM_SPELL_SOURCE,
     DEMON_SOLDIER_TYPE_KEYS,
     EDITION1_LOOT_GOLD_VALUE,
     FIN_DALKA_BASE_SELL,
@@ -125,6 +127,7 @@ from frostgrave_data import (
     giant_blooded_eligible_type_keys,
     horse_rider_eligible_type_keys,
     illusion_source_choices,
+    is_custom_spell,
     level_from_xp,
     permanent_injury_by_roll,
     range_table_lookup,
@@ -910,7 +913,7 @@ def spells_from_keys(
     """Build spell list with base CN and effective CN for this wizard."""
     spells = []
     for key in keys:
-        sp = find_spell(key)
+        sp = resolve_spell(key)
         if not sp:
             continue
         base = int(sp["cn"])
@@ -925,6 +928,7 @@ def spells_from_keys(
                 "cn": base + pen,  # effective casting number for this wizard
                 "type": sp["type"],
                 "relation": school_relation(wizard_school, sp["school"], symmetric),
+                **({"description": sp["description"]} if is_custom_spell(sp) else {}),
             }
         )
     return spells
@@ -1580,7 +1584,7 @@ def reorder_spells(wb: dict, spell_ids_in_order: list[str]) -> tuple[bool, str]:
 
 def add_spell(wb: dict, spell_key: str) -> tuple[bool, str]:
     """Add a spell outside a level-up: no XP spent, no grimoire consumed."""
-    sp = find_spell(spell_key or "")
+    sp = resolve_spell(spell_key or "")
     if not sp:
         return False, "Pick a spell to add."
     wiz = wb.get("wizard") or {}
@@ -2114,6 +2118,117 @@ def delete_custom_soldier(key: str) -> tuple[bool, str]:
     return True, msg
 
 
+_CUSTOM_SPELL_TEXT = {"name": 60, "type": 60, "description": 2000}
+
+
+def custom_spells_path() -> Path:
+    return paths.user_data_dir() / "custom_spells.json"
+
+
+def _clean_custom_spell(raw: object) -> dict | None:
+    """A custom spell in catalog shape, or None without a usable name. Takes
+    form data, the library file and a warband's own copy alike."""
+    if not isinstance(raw, dict):
+        return None
+    out: dict = {}
+    for k, limit in _CUSTOM_SPELL_TEXT.items():
+        v = raw.get(k)
+        out[k] = v.strip()[:limit] if isinstance(v, str) else ""
+    if not out["name"]:
+        return None
+    school = raw.get("school")
+    out["school"] = school if isinstance(school, str) and school in SPELLS else next(iter(SPELLS))
+    out["cn"] = min(30, max(1, _as_int(raw.get("cn"), 10)))
+    out["source"] = CUSTOM_SPELL_SOURCE
+    return out
+
+
+def _read_custom_spells() -> dict[str, dict]:
+    path = custom_spells_path()
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("Custom spells file %s could not be read: %s", path, exc)
+        return {}
+    raw = data.get("spells") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    cleaned = {k: _clean_custom_spell(v) for k, v in raw.items() if k.startswith(CUSTOM_SPELL_PREFIX)}
+    return {k: v for k, v in cleaned.items() if v}
+
+
+def _write_custom_spells(spells: dict[str, dict]) -> None:
+    path = custom_spells_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"spells": spells}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def custom_spell_list() -> list[dict]:
+    rows = [{**v, "id": k} for k, v in _read_custom_spells().items()]
+    return sorted(rows, key=lambda r: r["name"].lower())
+
+
+def resolve_spell(spell_key: str) -> dict | None:
+    """find_spell(), plus this data folder's custom spells."""
+    if not spell_key.startswith(CUSTOM_SPELL_PREFIX):
+        return find_spell(spell_key)
+    sp = _read_custom_spells().get(spell_key)
+    return {**sp, "id": spell_key} if sp else None
+
+
+def _refresh_custom_spells(known: list[dict]) -> None:
+    """Bring known custom spells up to date with the library. One the library
+    lacks (deleted, or imported from elsewhere) keeps the warband's own copy."""
+    custom = [s for s in known if is_custom_spell(s)]
+    if not custom:
+        return
+    library = _read_custom_spells()
+    for s in custom:
+        sp = library.get(s["id"]) or _clean_custom_spell({**s, "cn": s.get("base_cn")})
+        if sp:
+            s.update({k: sp[k] for k in ("name", "school", "type", "description")}, base_cn=sp["cn"])
+
+
+def create_custom_spell(form: dict) -> tuple[bool, str, str | None]:
+    sp = _clean_custom_spell(form)
+    if not sp:
+        return False, "Give the custom spell a name.", None
+    spells = _read_custom_spells()
+    key = CUSTOM_SPELL_PREFIX + uuid.uuid4().hex[:8]
+    spells[key] = sp
+    _write_custom_spells(spells)
+    return True, f"Created custom spell {sp['name']}.", key
+
+
+def update_custom_spell(wb: dict, key: str, form: dict) -> tuple[bool, str]:
+    spells = _read_custom_spells()
+    if key not in spells:
+        return False, "Unknown custom spell."
+    sp = _clean_custom_spell(form)
+    if not sp:
+        return False, "Give the custom spell a name."
+    spells[key] = sp
+    _write_custom_spells(spells)
+    # Other warbands pick the change up on their next load.
+    _refresh_custom_spells((wb.get("wizard") or {}).get("spells") or [])
+    recompute_spell_cns(wb)
+    return True, f"Saved custom spell {sp['name']}."
+
+
+def delete_custom_spell(key: str) -> tuple[bool, str]:
+    """Known copies stay: each wizard's entry carries the whole spell."""
+    spells = _read_custom_spells()
+    if key not in spells:
+        return False, "Unknown custom spell."
+    name = spells.pop(key)["name"]
+    _write_custom_spells(spells)
+    return True, f"Deleted custom spell {name}. Wizards who know it keep it."
+
+
 def _coerce_numeric_homerules(hr: dict) -> None:
     """Force every homerule that defaults to a number back to a number, however
     deep it sits (captain_base_stats, wizard_stat_limits, wizard_level_cap, and
@@ -2288,6 +2403,7 @@ def _normalize_warband(wb: dict) -> dict:
                 sp[key] = ""
         if "flourishes" in sp:
             sp["flourishes"] = [f for f in _as_list(sp["flourishes"]) if isinstance(f, str)]
+    _refresh_custom_spells(wiz["spells"])
     wb["vault_items"] = _normalize_vault_items(wb.get("vault_items"))
     wb.setdefault("giant_blooded_pending", False)
     wb.setdefault("thrall_pending", False)
@@ -6688,10 +6804,10 @@ def apply_level_up(
     elif choice == "learn_spell":
         if not spell_key:
             return False, "Pick a spell to learn."
-        sp = find_spell(spell_key)
+        sp = resolve_spell(spell_key)
         if not sp:
             return False, "Unknown spell."
-        if sp["source"] not in enabled_sources(wb):
+        if not is_custom_spell(sp) and sp["source"] not in enabled_sources(wb):
             return False, (
                 f"{sp['name']} is from {sp['source']}; enable that source under "
                 "Additional Rules and Homerules first."
@@ -6717,6 +6833,7 @@ def apply_level_up(
                 "cn": eff,
                 "type": sp["type"],
                 "relation": school_relation(wschool, sp["school"], symmetric),
+                **({"description": sp["description"]} if is_custom_spell(sp) else {}),
             }
         )
         detail = f"Learned {sp['name']} (effective CN {eff})"

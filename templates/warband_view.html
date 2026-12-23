@@ -1884,6 +1884,89 @@
               onclick="this.form.style.display = 'none'; document.getElementById('spell-add-toggle').style.display = '';">Cancel</button>
       <p class="muted" style="font-size:0.85rem;margin:0.4rem 0 0;flex-basis:100%">No XP spent, no grimoire used. Level up to learn a spell the regular way.</p>
     </form>
+
+    {% macro custom_spell_fields(c=None) %}
+      <div class="custom-spell-fields" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:flex-end">
+        <label>Name <input type="text" name="name" maxlength="60" required value="{{ c.name if c else '' }}" /></label>
+        <label>School
+          <select name="school">
+            {% for s in custom_spell_schools %}
+              <option value="{{ s }}" {% if s == (c.school if c else wiz.school) %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Base CN <input type="number" name="cn" min="1" max="30" value="{{ c.cn if c else 10 }}" style="width:4.5rem" /></label>
+        <label style="flex:1 1 14rem">Type <input type="text" name="type" maxlength="60" list="custom-spell-types" value="{{ c.type if c else '' }}" style="width:100%" /></label>
+        <label style="flex:1 1 100%">Description <textarea name="description" maxlength="2000" rows="3" style="width:100%">{{ c.description if c else '' }}</textarea></label>
+      </div>
+    {% endmacro %}
+
+    <details class="ref-panel" id="custom-spells-panel" style="margin-top:0.75rem">
+      <summary>Custom Spells</summary>
+      <p class="muted" style="font-size:0.85rem">Your own spells, shared by every warband in this data folder. They also appear under Add Spell and in the level-up list.</p>
+      <datalist id="custom-spell-types">
+        {% for t in ["Area Effect", "Line of Sight (sight)", "Out of Game", "Self Only", "Touch"] %}<option value="{{ t }}"></option>{% endfor %}
+      </datalist>
+      {% if custom_spells %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Spell</th><th>School</th><th>Base CN</th><th>Type</th><th></th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for c in custom_spells %}
+                <tr class="catalog-row">
+                  <td><strong>{{ c.name }}</strong></td>
+                  <td class="muted">{{ c.school }}</td>
+                  <td class="gold">{{ c.cn }}</td>
+                  <td class="muted">{{ c.type }}</td>
+                  <td>
+                    <details class="info-toggle-details">
+                      <summary class="info-toggle">Edit</summary>
+                    </details>
+                  </td>
+                  <td>
+                    {% if c.known %}
+                      <span class="badge">Known</span>
+                    {% else %}
+                      <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}">
+                        <input type="hidden" name="action" value="add_spell" />
+                        <input type="hidden" name="spell_key" value="{{ c.id }}" />
+                        <button class="btn small" type="submit">Add</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+                <tr class="info-desc-row">
+                  <td colspan="6">
+                    <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}">
+                      <input type="hidden" name="action" value="update_custom_spell" />
+                      <input type="hidden" name="spell_key" value="{{ c.id }}" />
+                      {{ custom_spell_fields(c) }}
+                      <button class="btn small" type="submit" style="margin-top:0.4rem">Save</button>
+                    </form>
+                    <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}" style="margin-top:0.4rem" data-spell-name="{{ c.name }}" onsubmit="return confirm('Delete the custom spell ' + this.dataset.spellName + '? Wizards who know it keep it.');">
+                      <input type="hidden" name="action" value="delete_custom_spell" />
+                      <input type="hidden" name="spell_key" value="{{ c.id }}" />
+                      <button class="btn secondary small" type="submit">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty">No custom spells yet.</p>
+      {% endif %}
+      <h3>Create Custom Spell</h3>
+      <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}">
+        <input type="hidden" name="action" value="create_custom_spell" />
+        {{ custom_spell_fields() }}
+        <label style="display:block;margin-top:0.4rem"><input type="checkbox" name="add_to_wizard" value="1" checked /> Add it to this wizard's spells</label>
+        <button class="btn small" type="submit" style="margin-top:0.4rem">Create</button>
+      </form>
+    </details>
   </details>
 
 

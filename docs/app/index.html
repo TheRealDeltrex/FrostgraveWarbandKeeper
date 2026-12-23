@@ -83,6 +83,9 @@
     // of crashing on it.
     var STORAGE_KEY_WARBANDS = "fwk_warbands_v1";
     var STORAGE_KEY_PORTRAITS = "fwk_portraits_v1";
+    // Custom soldiers and spells: libraries beside the warbands, not in them.
+    var STORAGE_KEY_LIBRARIES = "fwk_libraries_v1";
+    var LIBRARY_FILES = ["/data/custom_soldiers.json", "/data/custom_spells.json"];
 
     function setMsg(m) { loadingMsg.textContent = m; }
 
@@ -150,8 +153,13 @@
         if (!/\.warbands$/.test(p)) return;
         try { wbData[p] = pyodide.FS.readFile(p, { encoding: "utf8" }); } catch (e) { /* skip */ }
       });
+      var libData = {};
+      LIBRARY_FILES.forEach(function (p) {
+        try { libData[p] = pyodide.FS.readFile(p, { encoding: "utf8" }); } catch (e) { /* not created yet */ }
+      });
       try {
         localStorage.setItem(STORAGE_KEY_WARBANDS, JSON.stringify(wbData));
+        localStorage.setItem(STORAGE_KEY_LIBRARIES, JSON.stringify(libData));
       } catch (e) {
         showToast(
           "Couldn't save to this browser's storage (it may be full, or storage may be " +
@@ -226,6 +234,12 @@
             } catch (e) { /* skip this one file, keep going */ }
           });
         }
+        var libData = JSON.parse(localStorage.getItem(STORAGE_KEY_LIBRARIES) || "{}");
+        LIBRARY_FILES.forEach(function (p) {
+          try {
+            if (libData[p]) pyodide.FS.writeFile(p, libData[p], { encoding: "utf8" });
+          } catch (e) { /* skip this one file, keep going */ }
+        });
         var pRaw = localStorage.getItem(STORAGE_KEY_PORTRAITS);
         if (pRaw) {
           var pData = JSON.parse(pRaw);
@@ -246,6 +260,7 @@
       try {
         localStorage.removeItem(STORAGE_KEY_WARBANDS);
         localStorage.removeItem(STORAGE_KEY_PORTRAITS);
+        localStorage.removeItem(STORAGE_KEY_LIBRARIES);
       } catch (e) { /* ignore */ }
       location.reload();
     }
@@ -807,7 +822,7 @@
         clearLink.style.display = "block";
         clearLink.addEventListener("click", function (e) {
           e.preventDefault();
-          if (confirm("Clear all warbands and portraits saved in this browser? This can't be undone (export first if you want to keep them).")) {
+          if (confirm("Clear all warbands, portraits, custom soldiers and custom spells saved in this browser? This can't be undone (export first if you want to keep them).")) {
             clearBrowserStorage();
           }
         });
