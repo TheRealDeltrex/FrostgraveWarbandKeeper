@@ -3,6 +3,8 @@ G4: reversing a level-up must not be blocked by a stat that was independently
 lowered below its starting value (e.g. by a mutation).
 G5: breaking a pact must actually cost XP and report the true Health delta."""
 
+import pytest
+
 import expansions
 import warband_store
 
@@ -126,3 +128,37 @@ def test_level_up_picker_marks_spells_with_no_grimoire(fresh_warband):
     assert len(held) == 1 and held[0].startswith(have["name"])
     assert len(options) > 1, "every other learnable spell should be marked"
     assert 'onsubmit="return confirmLevelUp();"' in html
+
+
+@pytest.mark.parametrize(
+    ("stat", "injury"),
+    [("fight", "crushed_arm"), ("shoot", "lost_fingers"), ("will", "psychological_scars"), ("health", "never_quite_as_strong")],
+)
+def test_stat_limit_is_checked_before_injuries(fresh_warband, stat, injury):
+    """An injury must not open room for a level-up past the stat limit."""
+    import app as app_module
+
+    def blocked():
+        return app_module._wizard_level_up_blocked(wb, expansions.level_up_options(wb), [])
+
+    wb = fresh_warband
+    wiz = wb["wizard"]
+    wiz["xp"] = 1000
+    cap = expansions.wizard_stat_caps(wb)[stat]
+
+    wiz["stats"][stat] = cap
+    ok, msg = warband_store.add_wizard_permanent_injury(wb, injury)
+    assert ok, msg
+    assert wiz["stats"][stat] == cap - 1
+    assert blocked()[stat] == f"capped at {cap} before injuries"
+    ok, msg = warband_store.apply_level_up(wb, stat)
+    assert not ok
+    assert f"currently {cap - 1}, {cap} before injuries" in msg
+    assert wiz["stats"][stat] == cap - 1
+
+    # One below the limit before the injury still leaves one raise, and only one.
+    wiz["stats"][stat] = cap - 2
+    assert stat not in blocked()
+    ok, msg = warband_store.apply_level_up(wb, stat)
+    assert ok, msg
+    assert not warband_store.apply_level_up(wb, stat)[0]

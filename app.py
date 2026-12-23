@@ -252,6 +252,7 @@ from warband_store import (
     enabled_sources,
     enrich_soldier,
     export_warband_json,
+    figure_injury_penalties,
     fin_dalka_decipher,
     has_animal_companion,
     hire_apprentice,
@@ -1110,6 +1111,7 @@ def _filtered_standard_items(items: list[dict], hr: dict) -> list[dict]:
 def _wizard_level_up_blocked(wb: dict, options: list[dict], learnable: list[dict]) -> dict[str, str]:
     stats = (wb.get("wizard") or {}).get("stats") or {}
     caps = expansions.wizard_stat_caps(wb)
+    injuries = figure_injury_penalties(wb.get("wizard") or {})
     known_spells = (wb.get("wizard") or {}).get("spells") or []
     min_cn = expansions.casting_number_minimum(wb)
     blocked: dict[str, str] = {}
@@ -1117,8 +1119,9 @@ def _wizard_level_up_blocked(wb: dict, options: list[dict], learnable: list[dict
         oid = opt["id"]
         if opt.get("stat"):
             cap = caps.get(oid)
-            if cap is not None and int(stats.get(oid, 0)) >= cap:
-                blocked[oid] = f"capped at {cap}"
+            penalty = injuries.get(oid, 0)
+            if cap is not None and int(stats.get(oid, 0)) + penalty >= cap:
+                blocked[oid] = f"capped at {cap}" + (" before injuries" if penalty else "")
         elif oid == "learn_spell" and not learnable:
             blocked[oid] = "no learnable spells available"
         elif oid == "learn_flourish" and not expansions.learnable_flourishes(wb):

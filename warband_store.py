@@ -6672,11 +6672,15 @@ def apply_level_up(
         caps = expansions.wizard_stat_caps(wb)
         cap = caps.get(choice)
         current = int(stats.get(choice, 0))
-        if cap is not None and current >= cap:
+        # The limit applies to the stat before permanent injuries lowered it.
+        uninjured = current + figure_injury_penalties(wiz).get(choice, 0)
+        if cap is not None and uninjured >= cap:
+            injury_note = f", {uninjured} before injuries" if uninjured != current else ""
             label = expansions.STATE_LABELS[expansions.state_kind(wb)]
             article = "an" if label[0] in "AEIOU" else "a"
             return False, (
-                f"{choice.capitalize()} is capped at {cap} for {article} {label} (currently {current})."
+                f"{choice.capitalize()} is capped at {cap} for {article} {label} "
+                f"(currently {current}{injury_note})."
             )
         stats[choice] = current + 1
         detail = f"+1 {choice.capitalize()}"
