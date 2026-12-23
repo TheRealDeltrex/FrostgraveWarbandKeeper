@@ -1676,6 +1676,7 @@ def warband_view(warband_id: str) -> str:
         ],
         wizard_reputations=expansions.wizard_reputations(wb),
         vault_potions=vault_potions(wb),
+        vault_item_info=lambda item: expansions.vault_item_info(item, wb_sources),
         alchemical_workshop_ready=(
             "Spellcaster Magazine" in enabled_sources(wb)
             and "alchemical_workshop" in ((wb.get("base") or {}).get("resources") or [])

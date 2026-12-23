@@ -1551,6 +1551,61 @@ _GRIMOIRE_SPELL_RE = re.compile(
 )
 
 
+_SPELL_ITEM_RE = re.compile(
+    r"^(?:critical\s+)?(?:grimoire|scroll)\s*(?::|\bof\b)\s*(?P<spell>.+)$", re.I
+)
+_TRAILING_TAG_RE = re.compile(r"\s*\((?P<tag>[^()]*)\)$")
+
+
+def vault_item_info(item: dict, enabled: set[str]) -> list[dict]:
+    """What a vault entry does: [{"label", "text"}], empty if nothing matches.
+
+    Vault names are free text and may carry trailing tags (book, spell school,
+    sub-table result), which are peeled off one at a time until something
+    matches. Where several books print the name, the book recorded on the entry
+    wins, then the books in `enabled`; whatever is left is labelled by book."""
+    name = (item.get("name") or "").replace("’", "'").strip()
+    candidates, tags = [name], []
+    while m := _TRAILING_TAG_RE.search(candidates[-1]):
+        tags.append(m.group("tag").strip())
+        candidates.append(candidates[-1][: m.start()].strip())
+    books = set(tags)
+    key_source, sep, _ = str(item.get("catalog_key") or "").partition("::")
+    if sep:
+        books.add(key_source)
+    if name.lower() == CONSTRUCT_BOOK_FOLIO_NAME.lower():
+        books.add("The Frostgrave Folio")
+    elif name.lower() in {n.lower() for n in CONSTRUCT_BOOK_SUGGESTED_NAMES}:
+        books.add("Fireheart")
+
+    for cand in candidates:
+        rows = game_content.magic_item_entries(cand)
+        rows = (
+            [r for r in rows if r["source"] in books]
+            or [r for r in rows if r["source"] in enabled]
+            or rows
+        )
+        if rows:
+            return [
+                {"label": r["source"] if len(rows) > 1 else "", "text": r["effect"]} for r in rows
+            ]
+        parsed = parse_firearm_name(cand)
+        if parsed and parsed[1]:
+            parts = [parsed[0], *(f"{u} (Firearm Upgrade)" for u in parsed[1])]
+            texts = [(p, game_content.mundane_item_text(p)) for p in parts]
+            if all(text for _, text in texts):
+                return [{"label": p, "text": text} for p, text in texts]
+        m = _SPELL_ITEM_RE.match(cand)
+        if m:
+            text = game_content.spell_text(m.group("spell"), tags)
+            if text:
+                return [{"label": m.group("spell"), "text": text}]
+        text = game_content.mundane_item_text(cand)
+        if text:
+            return [{"label": "", "text": text}]
+    return []
+
+
 # Items that are a *set*, where one vault entry equips more than one figure.
 # Keyed lowercase, valued by how many wearers a single copy supports.
 #

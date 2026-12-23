@@ -3434,10 +3434,19 @@
     <div style="margin-top:1rem">
       <h3>Vault Items</h3>
       {% if wb["vault_items"] %}
-        <ul class="list-plain" style="columns:2;column-gap:1.5rem">
+        <ul class="list-plain vault-list">
           {% for it in wb["vault_items"] %}
-            <li style="break-inside:avoid">
-              <strong>{{ it.name }}{% if it.activated %} (activated){% endif %}</strong>
+            <li>
+              {% with info = vault_item_info(it) %}
+                {% if info %}
+                  <details class="item-info" id="vault-info-{{ it.id }}">
+                    <summary><strong>{{ it.name }}{% if it.activated %} (activated){% endif %}</strong></summary>
+                    {% for part in info %}<span class="muted">{% if part.label %}<strong>{{ part.label }}:</strong> {% endif %}{{ part.text }}</span>{% endfor %}
+                  </details>
+                {% else %}
+                  <strong>{{ it.name }}{% if it.activated %} (activated){% endif %}</strong>
+                {% endif %}
+              {% endwith %}
               {% if it.notes %}<span class="muted"> — {{ it.notes }}</span>{% endif %}
               {% if it.name is artefact %}
                 <form class="inline-form" method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}">

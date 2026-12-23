@@ -242,6 +242,46 @@ def item_effect_text(name: str) -> str:
     return row.get("effect") or ""
 
 
+@lru_cache(maxsize=1)
+def _magic_item_entries_index() -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for it in load_magic_items():
+        out.setdefault(it["name"].replace("’", "'").lower(), []).append(it)
+    return out
+
+
+def magic_item_entries(name: str) -> list[dict]:
+    """Every book's entry for this magic item. item_effect_text() returns only
+    one of them, and a few names are printed in two books."""
+    name = SHOP_NAME_ALIASES.get(name, name)
+    return _magic_item_entries_index().get(name.lower(), [])
+
+
+@lru_cache(maxsize=1)
+def _mundane_item_texts() -> dict[str, str]:
+    out = {it["name"].lower(): it.get("description") or "" for it in load_standard_items()}
+    out.update({it["name"].lower(): it["effect"] for it in load_common_items() if it.get("effect")})
+    return out
+
+
+def mundane_item_text(name: str) -> str:
+    """Rules text for anything outside magic_items.json: Core Rules potions,
+    magic weapons, scrolls and grimoires, plus general arms and armour."""
+    name = SHOP_NAME_ALIASES.get(name, name)
+    return _mundane_item_texts().get(name.lower(), "")
+
+
+def spell_text(name: str, schools: list[str]) -> str:
+    """A spell's description by case-insensitive name, or "". `schools` picks
+    between spells that share a name (see enrich_spells_with_descriptions())."""
+    descs = {k.replace("’", "'").lower(): v for k, v in load_spell_descriptions().items()}
+    name = name.lower()
+    for school in schools:
+        if text := descs.get(f"{school.lower()}::{name}"):
+            return text
+    return descs.get(name, "")
+
+
 def magic_items_for_sources(sources) -> list[dict]:
     """Treasure from the books this warband has switched on."""
     return [it for it in load_magic_items() if it.get("source") in sources]

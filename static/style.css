@@ -2369,6 +2369,20 @@ details.item-info > summary {
 details.item-info > summary::-webkit-details-marker { display: none; }
 details.item-info > span { display: block; font-size: 0.85rem; margin-top: 0.2rem; }
 
+/* A grid, not CSS columns: opening an item must not reflow others across columns. */
+.vault-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2.5rem;
+  align-items: start;
+}
+/* Leaves room for the remove button beside the name, open or closed. */
+.vault-list details.item-info {
+  display: inline-block;
+  vertical-align: top;
+  max-width: calc(100% - 2.6rem);
+}
+
 /* ===== Tab layout (warband page, warband creation) =====
    One template serves both layouts; <html data-layout> (set in base.html's
    <head>) picks one. Everything tab-specific below is scoped to "tabs", and
