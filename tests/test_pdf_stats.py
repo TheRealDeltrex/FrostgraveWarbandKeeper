@@ -3,6 +3,7 @@ e.g. Beastcrafter III's Fast/Scales), same as the web view — not raw stats."""
 
 import pdf_export
 import warband_store
+from game_content import spell_codex_view
 
 
 def test_wizard_effective_stats_includes_state_bonus(fresh_warband):
@@ -84,3 +85,17 @@ def test_memorial_checkbox_shows_only_with_a_dead_member(fresh_warband):
     warband_store.save_warband(wb)
     assert b'name="memorial"' in client.get(url).data
     assert client.get(url + "/pdf?memorial=1").data.startswith(b"%PDF")
+
+
+def test_learned_flourishes_print_under_their_spell(fresh_warband, monkeypatch):
+    wb = fresh_warband
+    wall = next(s for s in wb["wizard"]["spells"] if s["name"] == "Wall")
+    assert "flourish" not in _pdf_text(monkeypatch, wb).lower()
+
+    first, second = spell_codex_view("Wall")["flourishes"][:2]
+    wall["flourishes"] = [first["name"], "Unknown Flourish"]
+    text = _pdf_text(monkeypatch, wb)
+    cn = wall["cn"] - first["modifier"]
+    assert f"**{first['name']}** ({first['modifier']:+d}, difficulty {cn}/{cn + 2})" in text
+    assert "**Unknown Flourish**" in text
+    assert second["name"] not in text

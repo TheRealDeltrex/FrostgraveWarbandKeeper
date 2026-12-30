@@ -39,7 +39,7 @@ from frostgrave_data import (
     spell_area,
     unused_xp,
 )
-from game_content import common_item_index, item_effect_text, item_slot_cost
+from game_content import common_item_index, item_effect_text, item_slot_cost, spell_codex_view
 from warband_store import (
     active_soldiers,
     apprentice_effective_stats,
@@ -403,12 +403,33 @@ def _draw_portrait(
     pdf.rect(x, y, size, size, style="D")
 
 
-def _spell_cn_pair(sp: dict) -> str:
+def _spell_cn_pair(sp: dict, modifier: int = 0) -> str:
+    """Wizard/apprentice difficulty; a Casting Roll modifier shifts both."""
     try:
         wiz_cn = int(sp.get("cn", sp.get("base_cn", 0)))
     except (TypeError, ValueError):
         wiz_cn = 0
+    wiz_cn -= modifier
     return f"{wiz_cn}/{wiz_cn + APPRENTICE_CAST_PENALTY}"
+
+
+def _flourish_lines(sp: dict) -> list[str]:
+    """One line per learned flourish. Printed even with Advanced Spellcraft
+    switched off: the toggle gates learning, not what is already known."""
+    learned = sp.get("flourishes") or []
+    if not learned:
+        return []
+    codex = None if is_custom_spell(sp) else spell_codex_view(str(sp.get("name", "")))
+    known = {f["name"]: f for f in (codex or {}).get("flourishes", [])}
+    lines = []
+    for name in learned:
+        f = known.get(name)
+        if f:
+            cn = _spell_cn_pair(sp, f["modifier"])
+            lines.append(_t(f"**{name}** ({f['modifier']:+d}, difficulty {cn}): {f['text']}"))
+        else:
+            lines.append(_t(f"**{name}**"))
+    return lines
 
 
 def _strip_source_suffix(name: str) -> str:
@@ -749,13 +770,16 @@ def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
         pdf.cell(0, 6, _t("No spells recorded."), new_x="LMARGIN", new_y="NEXT")
     else:
         pdf.set_font("Helvetica", "I", 8)
+        cn_note = (
+            "Difficulty = Wizard CN / Apprentice CN. "
+            "Apprentice CN is Wizard CN + 2 ( -2 to cast roll )."
+        )
+        if any(sp.get("flourishes") for sp in spells):
+            cn_note += " A flourish's difficulty includes its modifier."
         pdf.multi_cell(
             0,
             4,
-            _t(
-                "Difficulty = Wizard CN / Apprentice CN. "
-                "Apprentice CN is Wizard CN + 2 ( -2 to cast roll )."
-            ),
+            _t(cn_note),
             new_x="LMARGIN",
             new_y="NEXT",
         )
@@ -783,6 +807,14 @@ def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
             for w, val in zip(col_w, row):
                 pdf.cell(w, 5.5, _t(val[:48]), border=1)
             pdf.ln()
+            flourish_lines = _flourish_lines(sp)
+            if flourish_lines:
+                pdf.set_font("Helvetica", "", 8)
+                for line in flourish_lines:
+                    pdf.multi_cell(
+                        sum(col_w), 4, line, border=1, new_x="LMARGIN", new_y="NEXT", markdown=True, align="L"
+                    )
+                pdf.set_font("Helvetica", "", 9)
     pdf.ln(3)
 
     # --- Component Bag (Spellcaster Magazine, Issue 5: Monster Hunting) ---
