@@ -3,385 +3,386 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Frostgrave Warband Keeper — download</title>
-<meta name="description" content="A warband tracker for Frostgrave 2nd Edition. Play free in your browser (saved in that browser — export to back up), or download for Windows and Linux. No login, no cloud." />
+<title>Frostgrave Warband Keeper</title>
+<meta name="description" content="A free warband tracker for Frostgrave 2nd Edition. Use it in your browser, or download it for Windows and Linux. No login, no cloud." />
+<meta name="theme-color" content="#dee2e9" />
 <link rel="icon" href="static/favicon.png" />
 <meta property="og:title" content="Frostgrave Warband Keeper" />
-<meta property="og:description" content="A warband tracker for Frostgrave 2nd Edition. Play free in your browser, or download for Windows and Linux. No login, no cloud." />
+<meta property="og:description" content="A free warband tracker for Frostgrave 2nd Edition. Use it in your browser, or download it for Windows and Linux. No login, no cloud." />
 <meta property="og:image" content="https://therealdeltrex.github.io/FrostgraveWarbandKeeper/static/logo.webp" />
-<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:card" content="summary" />
 <style>
 /*__FONT_FACE__*/
 
-  /* Same deep polar night tokens the app itself ships (static/style.css), so the
-     download page and the thing it advertises read as one product. */
+  /* Two grounds: the snow the portraits are drawn on, and the app's own Frost
+     theme (static/style.css), so the embedded preview sits flush in its band. */
   :root {
-    --bg-deep: #03070d;
-    --bg: #060c15;
-    --surface: #0b1523;
-    --surface-2: #122031;
-    --surface-3: #1a2c40;
-    --border: #1e3149;
-    --border-soft: #152538;
-    --border-lit: #2e4d6d;
-    --text: #eaf3fb;
-    --text-dim: #b6c9de;
-    --muted: #7d94ae;
-    --faint: #56697f;
+    --snow: #dee2e9;
+    --snow-line: #b4bdcb;
+    --ink: #0c1622;
+    --ink-soft: #3b4a5c;
+    --deep-ice: #0d567c;
+
+    --night: #060c15;
+    --night-raised: #122031;
+    --night-line: #24394f;
+    --frost: #eaf3fb;
+    --frost-soft: #a9bdd2;
     --ice: #9fdcf5;
-    --ice-dim: #62a8c9;
-    --accent: #58c4ec;
-    --accent-hover: #9ce0ff;
-    --accent-ink: #04121c;
-    --gold: #e8c56a;
-    --accent-rgb: 88 196 236;
-    --frost-rgb: 174 226 255;
-    --void-rgb: 2 6 12;
-    --gold-rgb: 232 197 106;
-
-    --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 14px;
-    --radius-pill: 999px;
-
-    --shadow-1: 0 1px 2px rgb(var(--void-rgb) / 0.5);
-    --shadow-2: 0 8px 24px -8px rgb(var(--void-rgb) / 0.7);
-    --shadow-3: 0 18px 48px -16px rgb(var(--void-rgb) / 0.8);
-    --rim: inset 0 1px 0 rgb(var(--frost-rgb) / 0.07);
-    --rim-lit: inset 0 1px 0 rgb(var(--frost-rgb) / 0.16);
-    --bevel: inset 0 1px 0 rgb(var(--frost-rgb) / 0.24), inset 0 -1px 0 rgb(var(--void-rgb) / 0.55);
-    --ring: 0 0 0 3px rgb(var(--accent-rgb) / 0.28);
-
-    --dur-1: 90ms;
-    --dur-2: 150ms;
-    --ease-out: cubic-bezier(0.2, 0.8, 0.3, 1);
 
     --font: "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-display: "FWK Display", Georgia, serif;
+    --gutter: clamp(1.25rem, 5vw, 4rem);
   }
 
   * { box-sizing: border-box; }
-
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
-    min-height: 100vh;
-    font-family: var(--font);
-    color: var(--text);
-    line-height: 1.55;
-    background:
-      radial-gradient(1100px 620px at 0% -12%, rgb(var(--frost-rgb) / 0.07), transparent 58%),
-      radial-gradient(820px 480px at 100% -4%, rgb(var(--accent-rgb) / 0.08), transparent 52%),
-      linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
-    background-attachment: fixed;
+    font: 1.0625rem/1.6 var(--font);
+    color: var(--ink);
+    background: var(--snow);
     -webkit-font-smoothing: antialiased;
   }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; }
+  h2 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.12; letter-spacing: -0.015em; }
+  h3 { font-size: 1.35rem; line-height: 1.25; }
+  p { margin: 0; text-wrap: pretty; }
+  a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--deep-ice); outline-offset: 3px; }
+  .night :focus-visible { outline-color: var(--ice); }
 
-  :focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; border-radius: var(--radius-sm); }
+  .inner { max-width: 76rem; margin: 0 auto; padding-inline: var(--gutter); }
+  .night { background: var(--night); color: var(--frost); }
+  .band { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
 
-  .wrap { max-width: 940px; margin: 0 auto; padding: 3.5rem 1.25rem 4rem; }
+  .btn {
+    display: inline-block;
+    padding: 0.8rem 1.4rem;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    font: 600 1.0625rem/1.3 var(--font);
+    text-align: center;
+    text-decoration: none;
+    color: var(--ink);
+    transition: background-color 120ms, color 120ms;
+  }
+  .btn:hover { background: var(--ink); color: var(--snow); }
+  .btn.solid { background: var(--ink); color: var(--snow); }
+  .btn.solid:hover { background: var(--deep-ice); border-color: var(--deep-ice); color: #fff; }
+  .night .btn { border-color: var(--ice); color: var(--ice); }
+  .night .btn:hover, .night .btn.solid { background: var(--ice); color: var(--night); }
+  .night .btn.solid:hover { background: #fff; border-color: #fff; }
 
   /* Hero */
-  .hero { text-align: center; margin-bottom: 3rem; }
-  .hero .mark {
+  .top { display: flex; align-items: center; justify-content: space-between; padding-block: 1rem; }
+  .top img { display: block; width: 5.5rem; height: 5.5rem; }
+  .top nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem 1.75rem; }
+  .top nav a { text-decoration: none; font-weight: 600; }
+  .top nav a:hover { text-decoration: underline; }
+
+  .intro { position: relative; z-index: 1; padding-top: clamp(1.5rem, 4vw, 3rem); }
+  .intro h1 {
+    max-width: 14ch;
+    font-size: clamp(2.7rem, 8vw, 5.75rem);
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+  }
+  .intro .what { max-width: 38rem; margin-top: 1.4rem; font-size: clamp(1.1rem, 2vw, 1.3rem); line-height: 1.5; color: var(--ink-soft); }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.8rem; }
+  .lineup {
     display: block;
-    width: clamp(11rem, 30vw, 16rem);
+    width: max(100%, 62rem);
+    max-width: 110rem;
     height: auto;
-    margin: 0 auto 1rem;
+    margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
   }
-  .hero h1 {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: clamp(2rem, 5vw, 2.8rem);
-    line-height: 1.15;
-    margin: 0 0 0.7rem;
-    color: var(--ice);
-    letter-spacing: -0.01em;
-    text-wrap: balance;
-  }
-  .hero p { color: var(--text-dim); font-size: 1.05rem; max-width: 44rem; margin: 0 auto; text-wrap: pretty; }
-  .hero .disclaimer { font-size: 0.85rem; margin-top: 0.8rem; color: var(--faint); }
-  .hero .disclaimer a { color: var(--accent); }
-  .hero .disclaimer a:hover { color: var(--accent-hover); }
+  .lineup-clip { overflow: hidden; }
+  /* On narrow screens the wizard and apprentice stay centred, the ends crop. */
+  @media (max-width: 62rem) { .lineup { margin-left: calc(50% - 28rem); } }
 
-  /* A single hairline of frost under the hero. */
-  .rule {
-    height: 1px; border: 0; margin: 2.5rem auto 0; max-width: 30rem;
-    background: linear-gradient(90deg, transparent, rgb(var(--frost-rgb) / 0.28), transparent);
+  /* Live preview */
+  .preview-head { display: grid; gap: 1rem; }
+  .preview-head p { max-width: 42rem; color: var(--frost-soft); }
+  .controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin: 2rem 0 1rem; }
+  .tabs { display: flex; gap: 1.75rem; }
+  .tabs a { padding: 0.45rem 0; font-weight: 600; color: var(--frost-soft); text-decoration: none; border-bottom: 3px solid transparent; }
+  .tabs a:hover { color: var(--frost); }
+  .tabs a[aria-current] { color: var(--ice); border-color: var(--ice); }
+  .theme { display: flex; align-items: center; gap: 0.7rem; color: var(--frost-soft); }
+  .theme[hidden] { display: none; }
+  .theme select {
+    font: 600 1rem var(--font); color: var(--frost); background: var(--night-raised);
+    border: 1px solid var(--night-line); border-radius: 4px; padding: 0.55rem 0.7rem;
   }
-
-  /* Shared surfaces */
-  .section {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.6rem 1.7rem;
-    margin-bottom: 1.25rem;
-    box-shadow: var(--shadow-2), var(--rim);
-  }
-  .section > h2 {
-    margin: 0 0 0.5rem;
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 1.2rem;
-    color: var(--ice-dim);
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    flex-wrap: wrap;
-  }
-  .section p.lead { color: var(--muted); font-size: 0.92rem; margin: 0 0 1.15rem; max-width: 62ch; }
-  .section p.lead strong { color: var(--text); }
-
-  /* The online build is the frictionless path, so it gets the lit edge. */
-  .section.featured {
-    border-color: var(--border-lit);
-    background: linear-gradient(145deg, var(--surface-2) 0%, var(--bg) 100%);
-    box-shadow: var(--shadow-3), var(--rim-lit);
-  }
-  .section.featured > h2 { color: var(--ice); }
-
-  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem; }
-  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
-
-  .card {
-    display: flex;
-    flex-direction: column;
-    background: linear-gradient(145deg, var(--surface) 0%, var(--bg) 100%);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.6rem 1.5rem;
-    box-shadow: var(--shadow-2), var(--rim);
-  }
-  .card > h2 {
-    margin: 0 0 0.35rem;
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 1.2rem;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    flex-wrap: wrap;
-  }
-  .card p.sub { color: var(--muted); font-size: 0.88rem; margin: 0 0 1.1rem; }
-  .card .btn { margin-top: auto; }
-
-  .version-badge {
-    font-family: var(--font);
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--ice);
-    background: rgb(var(--accent-rgb) / 0.12);
-    border: 1px solid rgb(var(--accent-rgb) / 0.45);
-    border-radius: var(--radius-pill);
-    padding: 0.1rem 0.6rem;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+  .screen {
+    display: block; width: 100%; height: min(46rem, 80vh);
+    border: 1px solid var(--night-line); border-radius: 6px; background: var(--night);
   }
 
-  /* Same raised treatment as the app's buttons: gradient body, lit top edge,
-     shaded bottom, and a real press. */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding: 0.75rem 1rem;
-    border-radius: var(--radius-md);
-    background: linear-gradient(180deg, var(--accent) 0%, var(--ice-dim) 100%);
-    color: var(--accent-ink);
-    font-weight: 700;
-    font-size: 1rem;
-    text-decoration: none;
-    border: 1px solid transparent;
-    box-shadow: var(--bevel), var(--shadow-1);
-    transition:
-      background var(--dur-1) var(--ease-out),
-      box-shadow var(--dur-1) var(--ease-out),
-      transform var(--dur-1) var(--ease-out);
-  }
-  .btn:hover {
-    background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 100%);
-    box-shadow: var(--bevel), var(--shadow-2);
-  }
-  .btn:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(var(--void-rgb) / 0.55); }
+  /* Features, set out like a roster */
+  .roster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(2rem, 5vw, 5rem); margin: 2.5rem 0 0; padding: 0; list-style: none; }
+  .roster li { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1.4rem; align-items: center; padding-block: 1.4rem; border-top: 1px solid var(--snow-line); }
+  .roster img { display: block; width: 7.5rem; height: 7.5rem; border-radius: 4px; }
+  .roster p { margin-top: 0.35rem; color: var(--ink-soft); }
+  .books { margin-top: 1.5rem; padding-top: 2rem; border-top: 1px solid var(--snow-line); display: grid; grid-template-columns: 1fr 2fr; gap: 1rem clamp(2rem, 5vw, 5rem); }
+  .books p { color: var(--ink-soft); }
 
-  .btn.secondary {
-    background: linear-gradient(180deg, var(--surface-3) 0%, var(--surface-2) 100%);
-    border-color: var(--border);
-    color: var(--text-dim);
-    font-weight: 600;
+  /* Downloads */
+  .get { display: grid; grid-template-columns: 1fr 2fr auto; gap: 1rem clamp(1.5rem, 4vw, 3.5rem); padding-block: 2.2rem; border-top: 1px solid var(--night-line); }
+  .get:first-of-type { margin-top: 2.5rem; }
+  .get h3 { font-size: 1.7rem; }
+  .get .version-badge { display: block; margin-top: 0.3rem; color: var(--frost-soft); font-variant-numeric: tabular-nums; }
+  .get .btn { align-self: start; min-width: 14.5rem; }
+  .get p, .get li { color: var(--frost-soft); }
+  .get p + p, .get details { margin-top: 0.8rem; }
+  .get strong { color: var(--frost); font-weight: 600; }
+  .get summary { cursor: pointer; font-weight: 600; color: var(--ice); width: fit-content; }
+  .get ol { margin: 0.7rem 0 0; padding-left: 1.3rem; }
+  .get li { margin-bottom: 0.4rem; }
+  code { font: 0.92em "Cascadia Code", Consolas, monospace; color: var(--frost); overflow-wrap: anywhere; }
+
+  footer { padding-block: 2rem 3rem; color: var(--frost-soft); font-size: 0.95rem; }
+  footer .inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.25rem 3rem; }
+  footer p { max-width: 40rem; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+
+  @media (max-width: 60rem) {
+    .roster { grid-template-columns: 1fr; }
+    .get { grid-template-columns: 1fr 2fr; }
+    .get .btn { grid-column: 2; justify-self: start; }
   }
-  .btn.secondary:hover {
-    background: linear-gradient(180deg, var(--border-lit) 0%, var(--surface-3) 100%);
-    border-color: var(--border-lit);
-    color: var(--text);
+  @media (max-width: 40rem) {
+    .top img { width: 4.25rem; height: 4.25rem; }
+    .top nav { gap: 0.3rem 1.1rem; font-size: 1rem; }
+    .actions .btn, .get .btn { width: 100%; }
+    .roster li { grid-template-columns: 5rem 1fr; gap: 1rem; align-items: start; }
+    .roster img { width: 5rem; height: 5rem; }
+    .books, .get { grid-template-columns: 1fr; }
+    .get .btn { grid-column: 1; }
   }
-  .btn.wide { width: auto; padding-left: 2.2rem; padding-right: 2.2rem; }
-
-  .steps { margin: 1.1rem 0 0; padding-left: 1.2rem; font-size: 0.85rem; color: var(--muted); }
-  .steps li { margin-bottom: 0.35rem; }
-  code {
-    background: var(--bg-deep);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
-    padding: 0.08rem 0.4rem;
-    font-size: 0.82rem;
-    color: var(--text-dim);
-    box-shadow: inset 0 1px 2px rgb(var(--void-rgb) / 0.4);
-  }
-
-  .note {
-    margin: 1rem 0 0;
-    padding: 0.6rem 0.8rem;
-    font-size: 0.82rem;
-    color: var(--muted);
-    background: var(--bg-deep);
-    border: 1px solid var(--border-soft);
-    border-left: 3px solid rgb(var(--gold-rgb) / 0.55);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--rim);
-  }
-
-  .features { margin: 0.4rem 0 0; padding-left: 1.2rem; color: var(--muted); font-size: 0.92rem; }
-  .features li { margin-bottom: 0.45rem; }
-  .features li strong { color: var(--text); font-weight: 600; }
-
-  footer { text-align: center; margin-top: 2.75rem; color: var(--faint); font-size: 0.85rem; }
-  footer a { color: var(--accent); text-decoration: none; transition: color var(--dur-2) var(--ease-out); }
-  footer a:hover { color: var(--accent-hover); text-decoration: underline; }
-  footer .links { margin-bottom: 0.6rem; }
-  footer .links span { margin: 0 0.5rem; color: var(--border-lit); }
-
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
-    }
-    .btn:active { transform: none; }
+    html { scroll-behavior: auto; }
+    .btn { transition: none; }
   }
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <section class="hero">
-      <img class="mark" src="static/logo.webp" width="512" height="512"
-           alt="Frostgrave Warband Keeper" />
+  <header>
+    <div class="inner top">
+      <img src="static/logo.webp" width="512" height="512" alt="" />
+      <nav aria-label="Page">
+        <a href="#preview">Preview</a>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+      </nav>
+    </div>
+    <div class="inner intro">
       <h1>Frostgrave Warband Keeper</h1>
-      <p>
-        A local warband tracker for <strong>Frostgrave (2nd Edition)</strong>. No login, no
-        server, no cloud — download it and everything runs on your own PC with your warbands
-        saved as plain files, or play entirely in your browser.
+      <p class="what">
+        Tracks your Frostgrave 2nd Edition warband from game to game: wizard, soldiers, spells,
+        gold and loot. Free, with no login and no cloud.
       </p>
-      <p class="disclaimer">
-        Fan-made tool, not affiliated with Osprey Games / Joseph A. McCullough. Rules, art, and
+      <div class="actions">
+        <a class="btn solid" href="app/">Open the online app</a>
+        <a class="btn" href="#download">Download for Windows or Linux</a>
+      </div>
+    </div>
+    <div class="lineup-clip">
+      <img class="lineup" src="hero.webp" width="2184" height="384"
+           alt="A warband in the snow: archer, barbarian, apprentice, wizard, knight, thief and war hound" />
+    </div>
+  </header>
+
+  <main>
+    <section class="night band" id="preview">
+      <div class="inner">
+        <div class="preview-head">
+          <h2>Look Around First</h2>
+          <p>This is the app with a sample warband loaded. Click through it; nothing here is saved.</p>
+        </div>
+        <div class="controls">
+          <div class="tabs">
+            <a href="preview-warband.html" target="screen" aria-current="true">Warband</a>
+            <a href="preview-reference.html" target="screen">Lexicon</a>
+          </div>
+          <label class="theme" hidden>Color theme
+            <select id="preview-theme">
+              <option value="frost">Frost</option>
+              <option value="deepfrost">Deep Frost</option>
+              <option value="mana">Mana</option>
+              <option value="firewater">Fire &amp; Water</option>
+              <option value="grave">Grave</option>
+              <option value="ember">Ember</option>
+              <option value="nature">Nature</option>
+              <option value="necropolis">Necropolis</option>
+              <option value="parchment">Parchment</option>
+              <option value="holy">Holy</option>
+              <option value="glacier">Glacier</option>
+            </select>
+          </label>
+        </div>
+        <iframe class="screen" name="screen" src="preview-warband.html" loading="lazy" title="App preview"></iframe>
+      </div>
+    </section>
+
+    <section class="band" id="features">
+      <div class="inner">
+        <h2>What It Keeps Track Of</h2>
+        <ul class="roster">
+          <li>
+            <img src="static/portraits/wizard.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Wizard and Apprentice</h3>
+            <p>Spells with casting numbers worked out for own, aligned, neutral and opposed schools. Level-ups can be undone.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/knight.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Soldiers</h3>
+            <p>Hire from the full 2nd Edition roster, then track gear, injuries and status. Leveling them is optional.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/captain.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Captain</h3>
+            <p>Hire one or promote a soldier, and pick his tricks. Costs and stat limits are yours to set.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/vampire.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Wizard States</h3>
+            <p>Lich, Vampire, Beastcrafter and Demonic Pacts, plus grave mutations for the whole warband.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/treasure_hunter.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>After the Game</h3>
+            <p>Record gold, experience and loot, picking items by rulebook. It all goes into your treasury and vault.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/apprentice_female.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Frostgrave Lexicon</h3>
+            <p>Look up spells, arms and armour, magic items, the bestiary, and loot and encounter tables.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/pack_mule.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Roster to Go</h3>
+            <p>Print the warband as a PDF for the table, or export it as a file to back it up or move it.</p></div>
+          </li>
+          <li>
+            <img src="static/portraits/tinkerer.png" width="256" height="256" alt="" loading="lazy" />
+            <div><h3>Homerules</h3>
+            <p>Switch rules and supplements on or off for each warband, to match how your group plays.</p></div>
+          </li>
+        </ul>
+        <div class="books">
+          <h3>Supplements Covered</h3>
+          <p>
+            Thaw of the Lich Lord, Into the Breeding Pits, Forgotten Pacts, The Frostgrave Folio,
+            Spellcaster Magazine, The Maze of Malcor, The Wizards’ Conclave, The Perilous Dark,
+            The Red King, Blood Legacy, Fireheart, Grave Mutations, The Wildwoods and
+            Advanced Spellcraft.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="night band" id="download">
+      <div class="inner">
+        <h2>Get the Warband Keeper</h2>
+
+        <div class="get">
+          <h3>Online <span class="version-badge" data-version-badge="online">vDEV</span></h3>
+          <div>
+            <p>
+              The full app in your browser. The first load takes a few seconds.
+            </p>
+            <p>
+              Warbands are saved in this browser on this device only.
+              <strong>Use “Export warband” to back one up</strong> or move it elsewhere. Custom
+              pictures are not part of the export, so upload them again after an import.
+            </p>
+          </div>
+          <a class="btn solid" href="app/">Open the online app</a>
+        </div>
+
+        <div class="get">
+          <h3>Windows <span class="version-badge" data-version-badge="windows">vDEV</span></h3>
+          <div>
+            <p>Runs on your own PC and saves warbands as plain files. No Python needed.</p>
+            <p>
+              Windows SmartScreen may warn you the first time, because the app is signed with a
+              self-signed certificate (“Deltrex”). Click “More info”, then “Run anyway”.
+            </p>
+            <details>
+              <summary>How to install</summary>
+              <ol>
+                <li>Unzip it anywhere, such as your Desktop or Documents.</li>
+                <li>Run <code>FrostgraveWarbandKeeper.exe</code> in the unzipped folder.</li>
+                <li>It opens in your browser. Quit it from the tray icon.</li>
+              </ol>
+            </details>
+          </div>
+          <a class="btn" href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/releases/latest/download/FrostgraveWarbandKeeper-win64.zip">Download for Windows</a>
+        </div>
+
+        <div class="get">
+          <h3>Linux <span class="version-badge" data-version-badge="linux">vDEV</span></h3>
+          <div>
+            <p>Same as the Windows version. Linux builds come out less often, so this one can be older.</p>
+            <details>
+              <summary>How to install</summary>
+              <ol>
+                <li>Extract it: <code>tar -xzf FrostgraveWarbandKeeper-linux-x64.tar.gz</code></li>
+                <li>Make it executable: <code>chmod +x FrostgraveWarbandKeeper</code>, or allow executing under Properties in your file manager.</li>
+                <li>Run it: <code>./FrostgraveWarbandKeeper</code>. It opens in your browser.</li>
+              </ol>
+            </details>
+          </div>
+          <a class="btn" href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/releases/download/v7.0.1/FrostgraveWarbandKeeper-linux-x64.tar.gz">Download for Linux</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="night">
+    <div class="inner">
+      <p>
+        Fan-made, not affiliated with Osprey Games or Joseph A. McCullough. Rules, art and
         trademarks belong to the publishers.
         <a href="https://www.ospreypublishing.com/us/osprey-games/wargames/frostgrave/" target="_blank" rel="noopener">Get the rulebooks from Osprey</a>.
       </p>
-      <hr class="rule" />
-    </section>
-
-    <div class="section featured">
-      <h2>
-        ▶ Play online — no download
-        <span class="version-badge" data-version-badge="online">vDEV</span>
-      </h2>
-      <p class="lead">
-        Run the full app right in your browser. It works exactly like the desktop version —
-        including custom pictures — and your warbands are saved in this browser, so closing the
-        tab or refreshing is safe. That storage is per-browser though (this device, this browser
-        only), so <strong>use “Export warband” for a portable backup</strong> or to move a
-        warband to another browser or device. Custom pictures don't come back on import, so
-        re-upload them if you reload a warband there. First load fetches a runtime, so give it a
-        few seconds.
-      </p>
-      <a class="btn wide" href="app/">Launch the online app</a>
-    </div>
-
-    <div class="cards">
-      <div class="card">
-        <h2>🪟 Windows <span class="version-badge" data-version-badge="windows">vDEV</span></h2>
-        <p class="sub">No Python install needed.</p>
-        <ol class="steps" style="margin-top:0">
-          <li>Unzip it anywhere (e.g. your Desktop or Documents).</li>
-          <li>Run <code>FrostgraveWarbandKeeper.exe</code> inside the unzipped folder.</li>
-          <li>It opens in your browser automatically. A tray icon lets you quit it later.</li>
-        </ol>
-        <p class="note">
-          The exe is signed (“Deltrex”), but with a self-signed certificate rather than a paid
-          one, so SmartScreen may still warn the first time — click “More info” → “Run anyway”.
-        </p>
-        <a class="btn" style="margin-top:1.2rem" href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/releases/latest/download/FrostgraveWarbandKeeper-win64.zip">
-          Download for Windows
-        </a>
-      </div>
-
-      <div class="card">
-        <h2>🐧 Linux <span class="version-badge" data-version-badge="linux">vDEV</span></h2>
-        <p class="sub">No Python install needed.</p>
-        <ol class="steps" style="margin-top:0">
-          <li>Extract it: <code>tar -xzf FrostgraveWarbandKeeper-linux-x64.tar.gz</code></li>
-          <li>Make it executable: <code>chmod +x FrostgraveWarbandKeeper</code></li>
-          <li>Run it: <code>./FrostgraveWarbandKeeper</code> — opens in your browser automatically.</li>
-        </ol>
-        <p class="note">
-          Or from a file manager: right-click → Properties → allow executing, then double-click.
-        </p>
-        <p class="note">
-          Linux builds are occasional rather than every release, so this link is pinned to
-          the newest one rather than "latest".
-        </p>
-        <a class="btn" style="margin-top:1.2rem" href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/releases/download/v7.0.1/FrostgraveWarbandKeeper-linux-x64.tar.gz">
-          Download for Linux (v7.0.1)
-        </a>
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>See it in action</h2>
-      <p class="lead">
-        Static, click-around previews — no install needed. Nothing on these pages saves; they're
-        read-only snapshots of the real app's screens with sample data.
-      </p>
-      <div class="cards" style="margin-bottom:0">
-        <div class="card">
-          <h2>📜 Warband view</h2>
-          <p class="sub">Wizard, spells, soldiers, captain, treasury &amp; vault, home base.</p>
-          <a class="btn secondary" href="preview-warband.html">Preview a warband</a>
-        </div>
-        <div class="card">
-          <h2>📖 Frostgrave Lexicon</h2>
-          <p class="sub">Spells, arms &amp; armour, soldiers, bestiary, loot &amp; encounter tables.</p>
-          <a class="btn secondary" href="preview-reference.html">Preview the Lexicon</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>What it does</h2>
-      <ul class="features">
-        <li><strong>Create a warband</strong>: wizard, spells with casting numbers (own/aligned/neutral/opposed), and an optional apprentice.</li>
-        <li><strong>Autosave</strong>: most fields save the instant you change them, keeping your scroll position and open cards intact — no Save button to remember.</li>
-        <li><strong>Wizard states</strong>: Lich, Beastcrafter, and Demonic Pacts, plus grave mutations for wizard, apprentice, captain, and soldiers.</li>
-        <li><strong>Between games</strong>: level up (reversible), record post-game loot with a rulebook &rarr; item picker, and manage a combined <strong>Treasury, Vault and Workshop</strong> card.</li>
-        <li><strong>Soldiers</strong>: hire from the full 2e roster on the warband page, track status, reorder, optionally level up, with an optional Edition-2 cost/gear house rule.</li>
-        <li><strong>Captains</strong>: an optional, fully-tunable house rule for hiring or promoting a Captain, tricks, and absolute stat limits.</li>
-        <li><strong>Home base</strong> locations and resources, the full <strong>Frostgrave Lexicon</strong> (spells, arms &amp; armour, bestiary, magic items, loot &amp; random encounter tables), and a clean <strong>PDF roster export</strong> plus JSON export/import.</li>
-        <li><strong>Homerules</strong> covering most of the above, tunable per warband.</li>
-      </ul>
-    </div>
-
-    <footer>
-      <div class="links">
+      <nav aria-label="Project">
         <a href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/releases">All releases</a>
-        <span>·</span>
-        <a href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/tree/devversion">View source</a>
-        <span>·</span>
-        <a href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper">GitHub repo</a>
-      </div>
-      Your data never leaves your computer — there's no server component to any of this.
-    </footer>
-  </div>
+        <a href="https://github.com/TheRealDeltrex/FrostgraveWarbandKeeper/tree/devversion">Source code</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var frame = document.querySelector(".screen");
+      var tabs = document.querySelectorAll(".tabs a");
+      var theme = document.getElementById("preview-theme");
+
+      // Set on the framed page only. Writing localStorage would also change the
+      // theme of the online app, which shares this origin.
+      function dress() {
+        var doc;
+        try { doc = frame.contentDocument; } catch (e) { return; }
+        if (!doc || !doc.body || !doc.querySelector(".preview-banner")) return;
+        doc.querySelector(".preview-banner").hidden = true;
+        doc.querySelectorAll('a[href="index.html"]').forEach(function (a) { a.target = "_top"; });
+        doc.querySelectorAll(".theme-select").forEach(function (s) { s.style.display = "none"; });
+        doc.documentElement.setAttribute("data-theme", theme.value);
+        document.querySelector(".theme").hidden = false;
+        var page = doc.location.pathname.split("/").pop();
+        tabs.forEach(function (t) {
+          if (t.getAttribute("href") === page) t.setAttribute("aria-current", "true");
+          else t.removeAttribute("aria-current");
+        });
+      }
+      frame.addEventListener("load", dress);
+      theme.addEventListener("change", dress);
+      dress();
+    })();
+  </script>
 </body>
 </html>

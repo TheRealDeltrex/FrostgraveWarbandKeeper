@@ -29,7 +29,7 @@ where a selector could hit another page's `.hero`. The rail (`.tv-rail`) is serv
 - Check UI changes in both layouts.
 
 **Color themes.** `<html data-theme>` (frost default) is set from `localStorage`
-`fgTheme` in `base.html`'s `<head>`, whose id list must match `_theme_select.html`. That picker
+`fgTheme` in `base.html`'s `<head>`, whose id list must match `_theme_select.html` and the preview picker in `docs/index.html`. That picker
 sits in the nav and, in tab layout, in the warband/creation top bar; it switches live.
 A theme is an `html[data-theme="..."]` block in `style.css` overriding `:root` color tokens.
 So new CSS must use tokens, never literal colors, or it breaks in the other themes. Parchment,

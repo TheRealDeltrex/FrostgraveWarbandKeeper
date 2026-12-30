@@ -82,7 +82,14 @@ def build_sample_warband() -> str:
     update({"action": "hire_soldier", "type_key": "thief", "soldier_name": "Nissa"})
     update({"action": "hire_soldier", "type_key": "archer", "soldier_name": "Wren"})
 
-    update({"action": "update_homerules", "captain_mode": "hire", "soldier_leveling_enabled": "on"})
+    update(
+        {
+            "action": "update_homerules",
+            "captain_mode": "hire",
+            "soldier_leveling_enabled": "on",
+            "source_enabled_the-frostgrave-folio": "on",  # the Captain's book
+        }
+    )
     update({"action": "hire_captain", "captain_name": "Kess Thorne", "captain_tricks": ["furious_attack", "riposte"]})
 
     update({"action": "add_xp", "xp": "100"})
@@ -159,7 +166,7 @@ used_portraits: set[str] = set()
 
 
 def sanitize(html: str, *, other_preview: str, page_label: str) -> str:
-    html = strip_block(html, r'<ul class="flashes">', "</ul>")
+    html = strip_block(html, r'<ul class="flashes"[^>]*>', "</ul>")
     html = strip_block(html, r'<nav class="nav">', "</nav>")
     html = html.replace("</head>", BANNER_STYLE + "</head>")
 
@@ -176,6 +183,11 @@ def sanitize(html: str, *, other_preview: str, page_label: str) -> str:
                   '<link rel="stylesheet" href="static/style.css" />', html)
     html = re.sub(r'<script src="[^"]*item_slots\.js"[^>]*></script>',
                   '<script src="static/item_slots.js" defer></script>', html)
+
+    # No defer: the pages' inline scripts call it while parsing.
+    html = re.sub(r'<script src="[^"]*filter\.js"[^>]*></script>',
+                  '<script src="static/filter.js"></script>', html)
+    html = html.replace('href="/reference"', 'href="preview-reference.html"')
 
     # Default character artwork: same absolute -> relative rewrite. The names are
     # collected so only the pictures these pages actually use get copied into docs/.
@@ -266,14 +278,17 @@ def main():
     )
     shutil.copyfile(REPO_ROOT / "static" / "style.css", docs / "static" / "style.css")
     shutil.copyfile(REPO_ROOT / "static" / "item_slots.js", docs / "static" / "item_slots.js")
-    # The landing page's hero art and favicon. The app itself carries the same
+    shutil.copyfile(REPO_ROOT / "static" / "filter.js", docs / "static" / "filter.js")
+    # The landing page's emblem and favicon. The app itself carries the same
     # emblem as a data URI inside style.css (see scripts/build_logo_asset.py);
     # docs/index.html is a plain page on Pages, so it can just link the file.
     shutil.copyfile(REPO_ROOT / "static" / "logo.webp", docs / "static" / "logo.webp")
     shutil.copyfile(REPO_ROOT / "static" / "favicon.png", docs / "static" / "favicon.png")
 
-    # Only the default portraits these pages reference — shipping all 36 would put
+    # Only the default portraits these pages reference — shipping all of them would put
     # a couple of MB on the Pages site for pictures nothing links to.
+    landing_html = (docs / "index.html").read_text(encoding="utf-8")
+    used_portraits.update(re.findall(r'src="static/portraits/([^"]+)"', landing_html))
     portraits_out = docs / "static" / "portraits"
     if portraits_out.exists():
         shutil.rmtree(portraits_out)
