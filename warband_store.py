@@ -2989,6 +2989,13 @@ def active_soldiers(wb: dict) -> list[dict]:
     return [s for s in (wb.get("soldiers") or []) if s.get("status") != "dead"]
 
 
+def fallen_members(wb: dict) -> list[tuple[str, dict]]:
+    """(kind, figure) for everyone marked dead, kinds as in _status_target()."""
+    figures = [(kind, wb.get(kind)) for kind in ("wizard", "apprentice", "captain")]
+    figures += [("soldier", s) for s in wb.get("soldiers") or []]
+    return [(kind, f) for kind, f in figures if f and f.get("status") == "dead"]
+
+
 def active_permanent_soldiers(wb: dict) -> list[dict]:
     """Active soldiers excluding temporary members (Raise Zombie, Summon
     Demon) — those don't occupy a permanent roster slot."""

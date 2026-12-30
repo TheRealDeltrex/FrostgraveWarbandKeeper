@@ -41,10 +41,12 @@ from frostgrave_data import (
 )
 from game_content import common_item_index, item_effect_text, item_slot_cost
 from warband_store import (
+    active_soldiers,
     apprentice_effective_stats,
     base_summary,
     captain_effective_stats,
     enrich_soldier,
+    fallen_members,
     figure_injury_penalties,
     normalize_item_slots,
     recompute_spell_cns,
@@ -324,7 +326,7 @@ def _revenant_line(is_revenant: bool) -> str | None:
     )
 
 
-def _crop_to_square(path: Path) -> BytesIO | None:
+def _crop_to_square(path: Path, grey: bool = False) -> BytesIO | None:
     """Center-crop to square (no stretch); cut off excess sides/top/bottom."""
     if Image is None:
         return None
@@ -341,6 +343,8 @@ def _crop_to_square(path: Path) -> BytesIO | None:
         # Reasonable size for PDF
         if side > 400:
             img = img.resize((400, 400), Image.Resampling.LANCZOS)
+        if grey:
+            img = img.convert("L")
         buf = BytesIO()
         img.save(buf, format="JPEG", quality=90)
         buf.seek(0)
@@ -365,6 +369,7 @@ def _draw_portrait(
     type_key: str | None = None,
     gender: str | None = None,
     state: str | None = None,
+    grey: bool = False,
 ) -> None:
     """Framed portrait; crop-to-fit (no stretch). Falls back to the default
     artwork shipped with the app, then to an empty frame if there is none."""
@@ -375,7 +380,7 @@ def _draw_portrait(
 
     path = resolve_portrait_path(rel, kind, type_key, gender, state)
     if path:
-        cropped = _crop_to_square(path)
+        cropped = _crop_to_square(path, grey)
         # fpdf2 itself hard-requires Pillow to embed any image at all (it raises
         # OSError otherwise, regardless of input type) — there is no Pillow-free
         # fallback here. The in-browser build loads Pyodide's native Pillow
@@ -463,7 +468,73 @@ def _write_item_block(
     pdf.multi_cell(0, 4.5, _t(line), new_x="LMARGIN", new_y="NEXT", markdown=True)
 
 
-def build_warband_pdf(wb: dict) -> bytes:
+def _fit_cell(pdf: FPDF, x: float, w: float, h: float, text: str, style: str, size: float) -> None:
+    """One centred line, shrunk to fit w and cut off if 6 pt is still too wide."""
+    text = _t(text)
+    pdf.set_font("Helvetica", style, size)
+    while size > 6 and pdf.get_string_width(text) > w - 2:
+        size -= 0.5
+        pdf.set_font("Helvetica", style, size)
+    if pdf.get_string_width(text) > w - 2:
+        while text and pdf.get_string_width(text + "...") > w - 2:
+            text = text[:-1]
+        text += "..."
+    pdf.set_x(x)
+    pdf.cell(w, h, text, align="C", new_x="LMARGIN", new_y="NEXT")
+
+
+def _write_memorial(pdf: FPDF, wb: dict, fallen: list[tuple[str, dict]]) -> None:
+    """A page of headstones: who they were, with none of the stats and gear a
+    living figure's block prints."""
+    pdf.add_page()
+    pdf.set_text_color(60, 60, 60)
+    pdf.set_font("Helvetica", "B", 20)
+    pdf.cell(0, 12, "In Memoriam", align="C", new_x="LMARGIN", new_y="NEXT")
+    _fit_cell(pdf, pdf.l_margin, pdf.epw, 6, f"The fallen of {wb.get('name') or 'the warband'}", "I", 10)
+    pdf.ln(5)
+
+    cols, gap, stone_h, portrait = 3, 8.0, 62.0, 28.0
+    stone_w = (pdf.epw - gap * (cols - 1)) / cols
+    top = pdf.get_y()
+    for i, (kind, figure) in enumerate(fallen):
+        col = i % cols
+        if col == 0 and i:
+            top += stone_h + gap
+            if top + stone_h > pdf.h - pdf.b_margin:
+                pdf.add_page()
+                top = pdf.get_y()
+        x = pdf.l_margin + col * (stone_w + gap)
+        pdf.set_draw_color(120, 120, 120)
+        pdf.set_fill_color(238, 238, 238)
+        pdf.set_line_width(0.5)
+        pdf.rect(
+            x, top, stone_w, stone_h, style="DF",
+            round_corners=("TOP_LEFT", "TOP_RIGHT"), corner_radius=16,
+        )
+        if kind == "wizard":
+            role = f"Wizard - {figure.get('school') or ''}".rstrip(" -")
+        elif kind == "soldier":
+            figure = enrich_soldier(wb, figure)
+            role = figure.get("type_name") or figure.get("type_key") or "Soldier"
+        else:
+            role = kind.capitalize()
+        _draw_portrait(
+            pdf, figure.get("portrait"), x + (stone_w - portrait) / 2, top + 7, portrait, kind,
+            figure.get("type_key"), figure.get("gender"),
+            expansions.wizard_portrait_state(wb) if kind == "wizard" else None, grey=True,
+        )
+        pdf.set_text_color(40, 40, 40)
+        pdf.set_y(top + 38)
+        _fit_cell(pdf, x, stone_w, 6, figure.get("name") or kind.capitalize(), "B", 12)
+        pdf.set_text_color(90, 90, 90)
+        _fit_cell(pdf, x, stone_w, 5, role, "I", 9)
+        if figure.get("level"):
+            _fit_cell(pdf, x, stone_w, 5, f"Level {figure['level']}", "", 9)
+    pdf.set_text_color(0, 0, 0)
+
+
+def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
+    """Dead members are left out; memorial=True lists them on a closing page."""
     recompute_spell_cns(wb)
 
     pdf = RosterPDF(format="A4", unit="mm")
@@ -507,6 +578,13 @@ def build_warband_pdf(wb: dict) -> bytes:
     wiz = wb.get("wizard") or {}
     ap = wb.get("apprentice")
     cap = wb.get("captain")
+    fallen = fallen_members(wb)
+    fallen_kinds = {kind for kind, _ in fallen}
+    wiz_alive = "wizard" not in fallen_kinds
+    if "apprentice" in fallen_kinds:
+        ap = None
+    if "captain" in fallen_kinds:
+        cap = None
     homerules = wb.get("homerules") or {}
     portrait_gap = 4
     wiz_size = 28
@@ -519,88 +597,91 @@ def build_warband_pdf(wb: dict) -> bytes:
         section_no[0] += 1
 
     # --- Wizard ---
-    _next_section("Wizard")
-    y0 = pdf.get_y()
     school = wiz.get("school", "")
-    # Lich / Beastcrafter / pact-holder, if any — it changes how the wizard levels
-    # and what they may field, so it belongs on the printed sheet.
-    state_kind = expansions.state_kind(wb)
-    portrait_state = expansions.wizard_portrait_state(wb)
-    _draw_portrait(
-        pdf, wiz.get("portrait"), pdf.l_margin, y0, wiz_size, "wizard",
-        gender=wiz.get("gender"), state=portrait_state,
-    )
-    left = pdf.l_margin + wiz_size + portrait_gap
-    pdf.set_xy(left, y0)
-    pdf.set_font("Helvetica", "B", 12)
-    wstats = wizard_effective_stats(wb)
-    state_note = ""
-    if state_kind != expansions.STATE_NONE:
-        state_note = f"  -  {expansions.STATE_LABELS[state_kind]}"
-        if state_kind == expansions.STATE_BEASTCRAFTER:
-            tier = expansions.beastcrafter_tier(wb)
-            if tier:
-                state_note = f"  -  {expansions.BEASTCRAFTER_TIER_BY_N[tier]['name']}"
-        elif state_kind == expansions.STATE_PACT:
-            held = len(expansions.pact_tiers(wb))
-            state_note += f" ({held} pact{'' if held == 1 else 's'})"
-    wiz_unused_xp = unused_xp(wiz.get("xp", 0), wiz.get("level", 0), expansions.xp_per_level(wb))
-    pdf.cell(
-        0,
-        6,
-        _t(
-            f"{wiz.get('name', 'Wizard')}  -  {school}  -  "
-            f"Level {wiz.get('level', 0)}  -  XP {wiz_unused_xp}{state_note}"
-            f"{_status_note(wiz.get('status'))}"
-        ),
-        new_x="LMARGIN",
-        new_y="NEXT",
-    )
-    wiz_mounted = _horse_rider_match(wb, "wizard")
-    if wiz_mounted:
-        pdf.set_x(left)
-        pdf.set_font("Helvetica", "I", 8)
-        pdf.cell(0, 4, _t(_horse_companion_line(wb)), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_x(left)
-    pdf.set_font("Helvetica", "", 10)
-    # Printed as the book's split stat while a homunculus exists: the actual
-    # Health, then the effective one he begins each game on.
-    wiz_health = wstats.get("health", 14)
-    hom_penalty = expansions.homunculus_health_penalty(wb)
-    if hom_penalty:
-        wiz_health = f"{wiz_health} / {int(wiz_health) - hom_penalty}"
-    wpen = figure_injury_penalties(wiz)
-    _write_marked(pdf, 5, _health_line(wiz_health, wpen.get("health", 0)))
-    pdf.set_x(left)
-    _write_marked(
-        pdf, 5, _stat_line(wstats, unmounted=_unmounted_overlay(wb) if wiz_mounted else None, penalties=wpen)
-    )
-    slots = wiz.get("item_slots", wiz.get("items") or [])
-    _write_item_block(
-        pdf,
-        left,
-        slots,
-        expansions.wizard_item_slots(wb),
-        bool(wiz.get("has_dagger")),
-        "Equipment",
-    )
-    _write_restricted_item_notes(pdf, left, slots)
-    wiz_mut_lines = _mutation_lines(wiz.get("mutations"))
-    if wiz_mut_lines:
-        pdf.set_x(left)
-        pdf.multi_cell(0, 4.5, _t("**Mutations:**"), new_x="LMARGIN", new_y="NEXT", markdown=True)
-        for line in wiz_mut_lines:
+    if wiz_alive:
+        _next_section("Wizard")
+        y0 = pdf.get_y()
+        # Lich / Beastcrafter / pact-holder, if any — it changes how the wizard levels
+        # and what they may field, so it belongs on the printed sheet.
+        state_kind = expansions.state_kind(wb)
+        portrait_state = expansions.wizard_portrait_state(wb)
+        _draw_portrait(
+            pdf, wiz.get("portrait"), pdf.l_margin, y0, wiz_size, "wizard",
+            gender=wiz.get("gender"), state=portrait_state,
+        )
+        left = pdf.l_margin + wiz_size + portrait_gap
+        pdf.set_xy(left, y0)
+        pdf.set_font("Helvetica", "B", 12)
+        wstats = wizard_effective_stats(wb)
+        state_note = ""
+        if state_kind != expansions.STATE_NONE:
+            state_note = f"  -  {expansions.STATE_LABELS[state_kind]}"
+            if state_kind == expansions.STATE_BEASTCRAFTER:
+                tier = expansions.beastcrafter_tier(wb)
+                if tier:
+                    state_note = f"  -  {expansions.BEASTCRAFTER_TIER_BY_N[tier]['name']}"
+            elif state_kind == expansions.STATE_PACT:
+                held = len(expansions.pact_tiers(wb))
+                state_note += f" ({held} pact{'' if held == 1 else 's'})"
+        wiz_unused_xp = unused_xp(wiz.get("xp", 0), wiz.get("level", 0), expansions.xp_per_level(wb))
+        pdf.cell(
+            0,
+            6,
+            _t(
+                f"{wiz.get('name', 'Wizard')}  -  {school}  -  "
+                f"Level {wiz.get('level', 0)}  -  XP {wiz_unused_xp}{state_note}"
+                f"{_status_note(wiz.get('status'))}"
+            ),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        wiz_mounted = _horse_rider_match(wb, "wizard")
+        if wiz_mounted:
             pdf.set_x(left)
-            pdf.multi_cell(0, 4.5, line, new_x="LMARGIN", new_y="NEXT", markdown=True)
-    wiz_inj_lines = _mutation_lines(wiz.get("permanent_injuries"))
-    if wiz_inj_lines:
+            pdf.set_font("Helvetica", "I", 8)
+            pdf.cell(0, 4, _t(_horse_companion_line(wb)), new_x="LMARGIN", new_y="NEXT")
         pdf.set_x(left)
-        pdf.multi_cell(0, 4.5, _t("**Permanent Injuries:**"), new_x="LMARGIN", new_y="NEXT", markdown=True)
-        for line in wiz_inj_lines:
+        pdf.set_font("Helvetica", "", 10)
+        # Printed as the book's split stat while a homunculus exists: the actual
+        # Health, then the effective one he begins each game on.
+        wiz_health = wstats.get("health", 14)
+        hom_penalty = expansions.homunculus_health_penalty(wb)
+        if hom_penalty:
+            wiz_health = f"{wiz_health} / {int(wiz_health) - hom_penalty}"
+        wpen = figure_injury_penalties(wiz)
+        _write_marked(pdf, 5, _health_line(wiz_health, wpen.get("health", 0)))
+        pdf.set_x(left)
+        _write_marked(
+            pdf,
+            5,
+            _stat_line(wstats, unmounted=_unmounted_overlay(wb) if wiz_mounted else None, penalties=wpen),
+        )
+        slots = wiz.get("item_slots", wiz.get("items") or [])
+        _write_item_block(
+            pdf,
+            left,
+            slots,
+            expansions.wizard_item_slots(wb),
+            bool(wiz.get("has_dagger")),
+            "Equipment",
+        )
+        _write_restricted_item_notes(pdf, left, slots)
+        wiz_mut_lines = _mutation_lines(wiz.get("mutations"))
+        if wiz_mut_lines:
             pdf.set_x(left)
-            pdf.multi_cell(0, 4.5, line, new_x="LMARGIN", new_y="NEXT", markdown=True)
-    pdf.set_y(max(pdf.get_y(), y0 + wiz_size + 2))
-    pdf.ln(2)
+            pdf.multi_cell(0, 4.5, _t("**Mutations:**"), new_x="LMARGIN", new_y="NEXT", markdown=True)
+            for line in wiz_mut_lines:
+                pdf.set_x(left)
+                pdf.multi_cell(0, 4.5, line, new_x="LMARGIN", new_y="NEXT", markdown=True)
+        wiz_inj_lines = _mutation_lines(wiz.get("permanent_injuries"))
+        if wiz_inj_lines:
+            pdf.set_x(left)
+            pdf.multi_cell(0, 4.5, _t("**Permanent Injuries:**"), new_x="LMARGIN", new_y="NEXT", markdown=True)
+            for line in wiz_inj_lines:
+                pdf.set_x(left)
+                pdf.multi_cell(0, 4.5, line, new_x="LMARGIN", new_y="NEXT", markdown=True)
+        pdf.set_y(max(pdf.get_y(), y0 + wiz_size + 2))
+        pdf.ln(2)
 
     # --- Apprentice ---
     if ap:
@@ -660,7 +741,7 @@ def build_warband_pdf(wb: dict) -> bytes:
         pdf.set_y(max(pdf.get_y(), y0 + wiz_size + 2))
         pdf.ln(2)
 
-    # --- Spells ---
+    # --- Spells --- (kept for a dead wizard: the apprentice casts from this list)
     _next_section("Spells")
     spells = list(wiz.get("spells") or [])
     if not spells:
@@ -708,7 +789,7 @@ def build_warband_pdf(wb: dict) -> bytes:
     # Held components get one shared field at the bottom of the front page
     # instead of duplicated under the wizard's/apprentice's own block above —
     # it's bag inventory, not a per-figure stat, so it reads better grouped.
-    wiz_comp_lines = _component_lines(wiz.get("components"))
+    wiz_comp_lines = _component_lines(wiz.get("components")) if wiz_alive else None
     ap_comp_lines = _component_lines(ap.get("components")) if ap else None
     if wiz_comp_lines or ap_comp_lines:
         _next_section("Component Bag")
@@ -822,10 +903,11 @@ def build_warband_pdf(wb: dict) -> bytes:
 
     # --- Soldiers ---
     _next_section("Soldiers")
-    soldiers = [enrich_soldier(wb, s) for s in wb.get("soldiers") or []]
+    soldiers = [enrich_soldier(wb, s) for s in active_soldiers(wb)]
     if not soldiers:
         pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 6, _t("No soldiers hired."), new_x="LMARGIN", new_y="NEXT")
+        none_left = "No living soldiers." if wb.get("soldiers") else "No soldiers hired."
+        pdf.cell(0, 6, _t(none_left), new_x="LMARGIN", new_y="NEXT")
     else:
         for s in soldiers:
             if pdf.get_y() > 250:
@@ -995,7 +1077,7 @@ def build_warband_pdf(wb: dict) -> bytes:
             pdf.set_y(max(pdf.get_y(), y0 + sol_size + 2))
             pdf.ln(1.5)
 
-    # --- Base & Vault — always the last page; Vault always shown (see below) ---
+    # --- Base & Vault — the last page before any memorial; Vault always shown (see below) ---
     base = base_summary(wb)
     has_location = base.get("location_key") not in (None, "", "none")
     has_resources = bool(base.get("resources"))
@@ -1052,7 +1134,10 @@ def build_warband_pdf(wb: dict) -> bytes:
     pdf.set_x(pdf.l_margin)
     pdf.cell(0, 5, _t("Items:"), new_x="LMARGIN", new_y="NEXT")
     if vault:
-        holders = expansions.equipped_item_holders(wb)
+        holders = expansions.equipped_item_holders({
+            "wizard": wiz if wiz_alive else None, "apprentice": ap, "captain": cap,
+            "soldiers": active_soldiers(wb),
+        })
         pdf.set_font("Helvetica", "", 9)
         for it in vault:
             pdf.set_x(pdf.l_margin)
@@ -1075,6 +1160,9 @@ def build_warband_pdf(wb: dict) -> bytes:
                 pdf.set_x(pdf.l_margin + 4)
                 pdf.multi_cell(0, 4, _t(rules), new_x="LMARGIN", new_y="NEXT")
                 pdf.set_font("Helvetica", "", 9)
+
+    if memorial and fallen:
+        _write_memorial(pdf, wb, fallen)
 
     out = BytesIO()
     pdf.output(out)

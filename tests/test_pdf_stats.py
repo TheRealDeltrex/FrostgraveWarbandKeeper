@@ -41,3 +41,46 @@ def test_pdf_export_uses_effective_stats(fresh_warband, monkeypatch):
     monkeypatch.setattr(pdf_export, "wizard_effective_stats", spy)
     pdf_export.build_warband_pdf(wb)
     assert seen.get("move") == wb["wizard"]["stats"]["move"] + 1
+
+
+def _pdf_text(monkeypatch, wb, **kwargs):
+    """Everything printed, captured on its way through the latin-1 helper."""
+    seen = []
+    real = pdf_export._t
+    monkeypatch.setattr(pdf_export, "_t", lambda text: seen.append(real(text)) or seen[-1])
+    pdf_export.build_warband_pdf(wb, **kwargs)
+    monkeypatch.setattr(pdf_export, "_t", real)
+    return "\n".join(seen)
+
+
+def test_dead_members_only_appear_in_the_memorial(fresh_warband, monkeypatch):
+    wb = fresh_warband
+    wb["gold"] = 1000
+    for name in ("Living Lara", "Fallen Finn"):
+        assert warband_store.add_soldier(wb, "thug", name)[0]
+    wb["soldiers"][1]["status"] = "dead"
+    wb["soldiers"][1]["item_slots"] = ["Rope"]
+    wb["vault_items"] = [{"name": "Rope"}]
+    wb["wizard"].update(name="Dead Wizard", status="dead")
+    wb["apprentice"] = None
+
+    text = _pdf_text(monkeypatch, wb)
+    assert "Living Lara" in text
+    assert "Fallen Finn" not in text and "Dead Wizard" not in text
+
+    text = _pdf_text(monkeypatch, wb, memorial=True)
+    assert text.count("Fallen Finn") == 1 and text.count("Dead Wizard") == 1
+
+
+def test_memorial_checkbox_shows_only_with_a_dead_member(fresh_warband):
+    import app
+
+    wb = fresh_warband
+    warband_store.save_warband(wb)
+    client = app.app.test_client()
+    url = f"/warband/{wb['id']}"
+    assert b'name="memorial"' not in client.get(url).data
+    wb["wizard"]["status"] = "dead"
+    warband_store.save_warband(wb)
+    assert b'name="memorial"' in client.get(url).data
+    assert client.get(url + "/pdf?memorial=1").data.startswith(b"%PDF")

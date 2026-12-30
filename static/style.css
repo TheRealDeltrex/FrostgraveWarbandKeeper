@@ -1389,6 +1389,18 @@ button.badge {
   display: inline;
 }
 
+.pdf-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pdf-form .checkbox-row {
+  margin: 0;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
 .stack-sm {
   display: grid;
   gap: 0.5rem;

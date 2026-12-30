@@ -256,6 +256,7 @@ from warband_store import (
     enabled_sources,
     enrich_soldier,
     export_warband_json,
+    fallen_members,
     figure_injury_penalties,
     fin_dalka_decipher,
     has_animal_companion,
@@ -1600,6 +1601,7 @@ def warband_view(warband_id: str) -> str:
         "warband_view.html",
         wb=wb,
         soldiers=soldiers,
+        has_fallen=bool(fallen_members(wb)),
         temporary_member_count=temporary_member_count,
         temporary_member_limit=TEMPORARY_MEMBER_LIMIT,
         limits=limits,
@@ -3116,7 +3118,7 @@ def warband_pdf(warband_id: str) -> Response:
     # present — e.g. the in-browser build, where PDF export is not offered.
     from pdf_export import build_warband_pdf
 
-    data = build_warband_pdf(wb)
+    data = build_warband_pdf(wb, memorial=request.args.get("memorial") == "1")
     filename = secure_filename(f"{wb.get('name', 'warband')}-roster.pdf") or "roster.pdf"
     return Response(
         data,
