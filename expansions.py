@@ -261,19 +261,25 @@ BEASTCRAFTER_TIER_BY_N = {t["tier"]: t for t in BEASTCRAFTER_TIERS}
 # One permanent pick at tier III. Fast and Scales are real stat changes; the rest
 # are situational and only described.
 ANIMAL_FEATURES = [
-    {"id": "claws", "name": "Claws", "effect": "Always counts as armed.", "stat": None, "amount": 0},
+    {
+        "id": "claws",
+        "name": "Claws",
+        "effect": "Always counts as armed with a hand weapon.",
+        "stat": None,
+        "amount": 0,
+    },
     {"id": "fast", "name": "Fast", "effect": "+1 Move.", "stat": "move", "amount": 1},
     {
         "id": "night_vision",
         "name": "Night Vision",
-        "effect": "+6\" line of sight in darkness.",
+        "effect": "+6\" maximum line of sight when darkness limits it.",
         "stat": None,
         "amount": 0,
     },
     {
         "id": "poison_resistance",
         "name": "Poison Resistance",
-        "effect": "May self-cure poison with a Will-10 roll.",
+        "effect": "While poisoned: a free Will roll (TN 10) each activation cures it.",
         "stat": None,
         "amount": 0,
     },
@@ -281,7 +287,7 @@ ANIMAL_FEATURES = [
     {
         "id": "wings",
         "name": "Wings",
-        "effect": "No falling damage; may glide.",
+        "effect": "Never takes falling damage; may move 1\" horizontally for each full inch he falls.",
         "stat": None,
         "amount": 0,
     },
@@ -289,6 +295,19 @@ ANIMAL_FEATURES = [
 
 ANIMAL_FEATURE_IDS = {f["id"] for f in ANIMAL_FEATURES}
 ANIMAL_FEATURE_BY_ID = {f["id"]: f for f in ANIMAL_FEATURES}
+
+# Animal Mutation: one of these per animal, once, always with -1 Will.
+ANIMAL_MUTATIONS = [
+    {"id": "move", "name": "+1 Move", "effect": "+1 Move, -1 Will."},
+    {"id": "fight", "name": "+1 Fight", "effect": "+1 Fight, -1 Will."},
+    {"id": "armour", "name": "+1 Armour", "effect": "+1 Armour, -1 Will."},
+    {
+        "id": "treasure",
+        "name": "Carries treasure",
+        "effect": "May pick up and carry treasure like any other soldier, -1 Will.",
+    },
+]
+ANIMAL_MUTATION_BY_ID = {m["id"]: m for m in ANIMAL_MUTATIONS}
 
 # Companion types the Beastcrafter track unlocks, and the tier that does it.
 BEASTCRAFTER_COMPANIONS = {"companion_boar": 1, "companion_ice_spider": 1}
@@ -1460,6 +1479,44 @@ def wizard_state_stat_bonus(wb: dict) -> dict:
     return bonus
 
 
+def animal_feature(wb: dict) -> dict | None:
+    """The Animal Feature wizard and apprentice share, or None."""
+    return ANIMAL_FEATURE_BY_ID.get(wizard_state(wb).get("feature") or "")
+
+
+def with_animal_mutation(stats: dict, mutation_id: str | None) -> dict:
+    """`stats` with an Animal Mutation applied. Never stored: removing the
+    mutation is then always exact, whatever else changed in between."""
+    if mutation_id not in ANIMAL_MUTATION_BY_ID:
+        return stats
+    out = dict(stats)
+    out["will"] = int(out.get("will", 0)) - 1
+    if mutation_id != "treasure":
+        out[mutation_id] = int(out.get(mutation_id, 0)) + 1
+    return out
+
+
+def companion_stats(soldier: dict, companion: dict) -> dict:
+    """A soldier's own companion (the Crow Master's blood crow) as it plays."""
+    return with_animal_mutation(
+        companion["stats"], (soldier.get("companion") or {}).get("animal_mutation")
+    )
+
+
+def animal_mutation_offered(wb: dict) -> bool:
+    """Whether to show the picker: the wizard knows the spell, or the vault holds
+    a scroll or grimoire of it. Keeps it off every other warband's war hounds."""
+    hr = wb.get("homerules") or {}
+    if hr.get("disable_app_mechanics_enabled"):
+        return True
+    if not (hr.get("enabled_sources") or {}).get("Into the Breeding Pits"):
+        return False
+    spells = (wb.get("wizard") or {}).get("spells") or []
+    return any(s.get("name") == "Animal Mutation" for s in spells) or has_vault_item(
+        wb, "Animal Mutation"
+    )
+
+
 # --- Gating -----------------------------------------------------------------
 
 
@@ -1785,7 +1842,7 @@ def horse_riderless_stats(wb: dict) -> dict:
             continue
         for stat, delta in upgrade["riderless_delta"].items():
             stats[stat] = stats.get(stat, 0) + delta
-    return stats
+    return with_animal_mutation(stats, (wb.get("horse") or {}).get("animal_mutation"))
 
 
 def horse_mount_delta(wb: dict) -> dict:

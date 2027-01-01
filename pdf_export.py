@@ -206,6 +206,24 @@ def _horse_companion_line(wb: dict) -> str:
         f"riding the warband's horse  "
         f"(Move {s['move']}\"  Fight {format_stat(s['fight'])}  "
         f"Armour {s['armour']}  Will {format_stat(s['will'])}  Health {s['health']})"
+        f"{_animal_mutation_suffix(wb.get('horse') or {})}"
+    )
+
+
+def _animal_mutation_suffix(target: dict) -> str:
+    """For the one-line profiles (companion, horse); their stats already count it."""
+    mutation = expansions.ANIMAL_MUTATION_BY_ID.get(target.get("animal_mutation") or "")
+    return f"  Animal Mutation: {mutation['name']}" if mutation else ""
+
+
+def _write_animal_feature(pdf: FPDF, left: float, wb: dict) -> None:
+    feature = expansions.animal_feature(wb)
+    if not feature:
+        return
+    pdf.set_x(left)
+    pdf.multi_cell(
+        0, 4.5, _t(f"**Animal Feature - {feature['name']}:** {feature['effect']}"),
+        new_x="LMARGIN", new_y="NEXT", markdown=True,
     )
 
 
@@ -687,6 +705,7 @@ def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
             "Equipment",
         )
         _write_restricted_item_notes(pdf, left, slots)
+        _write_animal_feature(pdf, left, wb)
         wiz_mut_lines = _mutation_lines(wiz.get("mutations"))
         if wiz_mut_lines:
             pdf.set_x(left)
@@ -745,6 +764,7 @@ def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
             "Equipment",
         )
         _write_restricted_item_notes(pdf, left, ap_slots)
+        _write_animal_feature(pdf, left, wb)
         ap_mut_lines = _mutation_lines(ap.get("mutations"))
         if ap_mut_lines:
             pdf.set_x(left)
@@ -974,12 +994,13 @@ def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
             )
             companion = SOLDIER_COMPANION_BY_TYPE_KEY.get(s.get("type_key", ""))
             if companion:
-                cstats = companion["stats"]
+                cstats = expansions.companion_stats(s, companion)
                 cline = (
                     f"with {companion['name']}  "
                     f"(Move {cstats['move']}\"  Fight {format_stat(cstats['fight'])}  "
                     f"Shoot {format_stat(cstats['shoot'])}  Armour {cstats['armour']}  "
                     f"Will {format_stat(cstats['will'])}  Health {cstats['health']})"
+                    f"{_animal_mutation_suffix(s.get('companion') or {})}"
                 )
                 comp_size = 9.0
                 comp_y0 = pdf.get_y()
@@ -1074,6 +1095,13 @@ def build_warband_pdf(wb: dict, memorial: bool = False) -> bytes:
                 for line in s_mut_lines:
                     pdf.set_x(left)
                     pdf.multi_cell(0, 4.5, line, new_x="LMARGIN", new_y="NEXT", markdown=True)
+            s_animal_mut = expansions.ANIMAL_MUTATION_BY_ID.get(s.get("animal_mutation") or "")
+            if s_animal_mut:
+                pdf.set_x(left)
+                pdf.multi_cell(
+                    0, 4.5, _t(f"**Animal Mutation:** {s_animal_mut['effect']}"),
+                    new_x="LMARGIN", new_y="NEXT", markdown=True,
+                )
             s_da_lines = _mutation_lines(s.get("demonic_attributes"))
             if s_da_lines:
                 pdf.set_x(left)

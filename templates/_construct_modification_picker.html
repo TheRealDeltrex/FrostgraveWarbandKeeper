@@ -2,9 +2,11 @@
    d100 roll like Grave Mutations — a modification is picked, not rolled),
    plus a stat picker for the -1 penalty most entries impose. Soldier-only:
    only standard small/medium/large constructs may take one, and only one.
-   Lives in the Workshop card (Treasury, Vault and Workshop), not the
-   soldier's own row — soldier_name labels which construct this block is for. #}
-{# Roster-row badge: "modified" (real Construct Modification, click for its
+   Shown in the Workshop card (Treasury, Vault and Workshop), where soldier_name
+   labels which construct the block is for, and behind the roster row's badge
+   (uid keeps the two sets of element ids apart). #}
+{# Roster-row badge: "+ modification" on a standard construct that can still take
+   one (opens the picker), "modified" (real Construct Modification, click for its
    effect) or "pre-modified" (Construct Hound/Familiar/every Book of the
    Construct type — click for the baked-in traits from its own catalog notes,
    see PRE_MODIFIED_CONSTRUCT_TYPE_KEYS). Mirrors mutated_badge's shape. #}
@@ -18,6 +20,11 @@
         {% endfor %}
       </ul>
     </details>
+  {% elif fireheart_enabled and s.type_key in STANDARD_CONSTRUCT_TYPE_KEYS and s.status != 'dead' %}
+    <details style="display:block">
+      <summary class="badge" title="Construct Modification (Fireheart) — click to add one">+ modification</summary>
+      <div style="margin-top:0.4rem;max-width:26rem">{{ construct_modification_form(s.id, 'row-' ~ s.id) }}</div>
+    </details>
   {% elif s.type_key in PRE_MODIFIED_CONSTRUCT_TYPE_KEYS %}
     {# The catalog's own "notes" (traits) — never s.notes, which is this
        soldier's separate free-text Notes field and shares that key name
@@ -29,8 +36,54 @@
   {% endif %}
 {% endmacro %}
 
+{% macro construct_modification_form(soldier_id, uid) %}
+    <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}" class="stack-sm" style="margin-top:0.5rem">
+      <input type="hidden" name="action" value="add_construct_modification" />
+      <input type="hidden" name="soldier_id" value="{{ soldier_id }}" />
+      <div class="stat-row">
+        <div class="form-row">
+          <label>Modification</label>
+          <select name="modification_name" id="construct-mod-name-{{ uid }}" required>
+            <option value="">— pick —</option>
+            {% for entry in construct_modification_data %}
+              <option value="{{ entry.name }}" data-no-penalty="{{ 'true' if entry.no_penalty else 'false' }}">{{ entry.name }}{% if entry.no_penalty %} (no penalty){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Penalty stat</label>
+          <select name="modification_stat" id="construct-mod-stat-{{ uid }}">
+            <option value="">— if a penalty applies —</option>
+            <option value="move">Move</option>
+            <option value="fight">Fight</option>
+            <option value="armour">Armour</option>
+            <option value="will">Will</option>
+            <option value="health">Health</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn secondary small" type="submit">Add modification</button>
+      </div>
+    </form>
+    <script>
+      (function () {
+        var nameSel = document.getElementById("construct-mod-name-{{ uid }}");
+        var statSel = document.getElementById("construct-mod-stat-{{ uid }}");
+        if (!nameSel || !statSel) return;
+        function sync() {
+          var opt = nameSel.options[nameSel.selectedIndex];
+          var noPenalty = !!opt && opt.dataset.noPenalty === "true";
+          statSel.disabled = noPenalty;
+          if (noPenalty) statSel.value = "";
+        }
+        nameSel.addEventListener("change", sync);
+        sync();
+      })();
+    </script>
+{% endmacro %}
+
 {% macro construct_modification_picker(soldier_id, modifications, soldier_name='') %}
-  {% if modifications or fireheart_enabled %}
     <details class="ref-panel">
       <summary>{{ soldier_name ~ ' — ' if soldier_name }}Construct Modification ({{ modifications|length }})</summary>
       {% if modifications %}
@@ -52,54 +105,10 @@
       {% endif %}
       {% if not modifications %}
         {% if fireheart_enabled %}
-          <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}" class="stack-sm" style="margin-top:0.5rem">
-            <input type="hidden" name="action" value="add_construct_modification" />
-            <input type="hidden" name="soldier_id" value="{{ soldier_id }}" />
-            <div class="stat-row">
-              <div class="form-row">
-                <label>Modification</label>
-                <select name="modification_name" id="construct-mod-name-{{ soldier_id }}" required>
-                  <option value="">— pick —</option>
-                  {% for entry in construct_modification_data %}
-                    <option value="{{ entry.name }}" data-no-penalty="{{ 'true' if entry.no_penalty else 'false' }}">{{ entry.name }}{% if entry.no_penalty %} (no penalty){% endif %}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="form-row">
-                <label>Penalty stat</label>
-                <select name="modification_stat" id="construct-mod-stat-{{ soldier_id }}">
-                  <option value="">— if a penalty applies —</option>
-                  <option value="move">Move</option>
-                  <option value="fight">Fight</option>
-                  <option value="armour">Armour</option>
-                  <option value="will">Will</option>
-                  <option value="health">Health</option>
-                </select>
-              </div>
-            </div>
-            <div class="actions">
-              <button class="btn secondary small" type="submit">Add modification</button>
-            </div>
-          </form>
-          <script>
-            (function () {
-              var nameSel = document.getElementById("construct-mod-name-{{ soldier_id }}");
-              var statSel = document.getElementById("construct-mod-stat-{{ soldier_id }}");
-              if (!nameSel || !statSel) return;
-              function sync() {
-                var opt = nameSel.options[nameSel.selectedIndex];
-                var noPenalty = !!opt && opt.dataset.noPenalty === "true";
-                statSel.disabled = noPenalty;
-                if (noPenalty) statSel.value = "";
-              }
-              nameSel.addEventListener("change", sync);
-              sync();
-            })();
-          </script>
+          {{ construct_modification_form(soldier_id, soldier_id) }}
         {% else %}
           <p class="muted" style="font-size:0.8rem">Enable Fireheart under Additional Rules and Homerules to add one.</p>
         {% endif %}
       {% endif %}
     </details>
-  {% endif %}
 {% endmacro %}

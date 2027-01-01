@@ -588,6 +588,11 @@
         el.classList.toggle('bad', n !== 1 && c.total === NEED);
       });
 
+      const neuOk = c.neuTotal === NEU_N && c.neuSchools.length === NEU_N;
+      const limNeutral = document.getElementById('lim-neutral');
+      limNeutral.classList.toggle('ok', neuOk);
+      limNeutral.classList.toggle('bad', !neuOk && c.total === NEED);
+
       // Grey out
       boxes().forEach(b => {
         const wrap = b.closest('.spell-option-wrap') || b.closest('.spell-option');

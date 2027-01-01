@@ -22,6 +22,7 @@ import paths
 from frostgrave_data import (
     ALIGNED_SCHOOL_SPELLS,
     ANIMAL_SOLDIER_TYPE_KEYS,
+    ANIMAL_TRAIT_TYPE_KEYS,
     APPRENTICE_BASE,
     APPRENTICE_COST,
     APPRENTICE_ITEM_SLOTS,
@@ -88,6 +89,7 @@ from frostgrave_data import (
     RANGIFER_WIZARD_BASE,
     SCHOOL_RELATIONS,
     SCHOOLS,
+    SOLDIER_COMPANION_BY_TYPE_KEY,
     SOLDIER_MAX_LEVELS,
     SOLDIER_STAT_CAPS,
     SOLDIERS,
@@ -870,8 +872,7 @@ def unmounted_effective_stats(wb: dict) -> dict | None:
         bonus = expansions.wizard_state_stat_bonus(wb)
     elif kind == "apprentice":
         figure = wb.get("apprentice") or {}
-        # apprentice_effective_stats() adds nothing but the floor.
-        bonus = {}
+        bonus = expansions.wizard_state_stat_bonus(wb)
     elif kind == "captain":
         figure = wb.get("captain") or {}
         bonus = equipment_bonuses(figure.get("item_slots") or [])
@@ -893,7 +894,8 @@ def unmounted_effective_stats(wb: dict) -> dict | None:
 
 
 def apprentice_effective_stats(wb: dict) -> dict:
-    """The apprentice's stored stats, with the Mounted Armour floor applied if
+    """The apprentice's stored stats, with the Animal Feature he shares with a
+    Beastcrafter III wizard, and the Mounted Armour floor applied if
     currently riding the warband's horse. Computed fresh rather than baked
     into the stored stat at mount time — sync_apprentice() fully rebuilds
     ap['stats'] from the wizard elsewhere, so a value written once at mount
@@ -902,6 +904,8 @@ def apprentice_effective_stats(wb: dict) -> dict:
     floor is always correct regardless of when it's checked."""
     ap = wb.get("apprentice") or {}
     stats = dict(ap.get("stats") or {})
+    for stat, amount in expansions.wizard_state_stat_bonus(wb).items():
+        stats[stat] = int(stats.get(stat, 0)) + amount
     if expansions.is_horse_rider(wb, "apprentice"):
         stats["armour"] = max(expansions.MOUNTED_ARMOUR_FLOOR, int(stats.get("armour", 0)))
     return stats
@@ -2448,6 +2452,7 @@ def _normalize_warband(wb: dict) -> dict:
                 else {}
             )
     horse["upgrades"] = [u for u in _as_list(horse.get("upgrades")) if isinstance(u, str)]
+    _normalize_animal_mutation(horse)
     wb["supply_points"] = _as_int(wb.get("supply_points"), 0)
     transport = wb.setdefault("cargo_transport", {"owned": False, "upgrades": []})
     if not isinstance(transport, dict):
@@ -2570,6 +2575,11 @@ def _normalize_warband(wb: dict) -> dict:
         ]
         s["modifications"] = [x for x in _as_list(s.get("modifications")) if isinstance(x, dict)]
         s["permanent_injuries"] = [x for x in _as_list(s.get("permanent_injuries")) if isinstance(x, dict)]
+        _normalize_animal_mutation(s)
+        if "companion" in s:
+            if not isinstance(s["companion"], dict):
+                s["companion"] = {}
+            _normalize_animal_mutation(s["companion"])
         _resync_permanent_injury_text(s)
         s.pop("health_current", None)
         # Coerced, not merely backfilled: enrich_soldier() feeds these straight
@@ -3115,6 +3125,7 @@ def enrich_soldier(wb: dict, s: dict) -> dict:
     out["fight"] = int(out.get("fight", 0)) + bonus["fight"]
     out["shoot"] = int(out.get("shoot", 0)) + bonus["shoot"]
     out["will"] = int(out.get("will", 0)) + bonus["will"] + expansions.brewery_will_bonus(wb)
+    out = expansions.with_animal_mutation(out, s.get("animal_mutation"))
     out = expansions.apply_hunger_penalty(out, s.get("status"))
     out["possessed_stats"] = expansions.possessed_stats(cat, out)
     return out
@@ -3207,8 +3218,8 @@ RANDOM_DEMON_NAMES = [
 def _next_type_name(wb: dict, type_key: str) -> str:
     """Default name for a newly hired soldier left blank on the hire form.
 
-    Constructs, the mindless undead and the Illusionary Soldier have no
-    identity of their own to name — they go back to the old "Type N"
+    Constructs, the mindless undead, the Illusionary Soldier and the Starfire
+    Elemental have no identity of their own to name — they go back to the old "Type N"
     numbering (_numbered_type_name() below). An animal or demon type draws
     from its own pool. The vampire soldier is Undead but keeps its own mind
     (unlike a raised zombie/skeleton), so it's excluded from
@@ -3218,7 +3229,7 @@ def _next_type_name(wb: dict, type_key: str) -> str:
     from RANDOM_SOLDIER_NAMES_MALE, not repeating one already on the roster
     unless every name in the pool is taken."""
     if (
-        type_key == "illusionary_soldier"
+        type_key in ("illusionary_soldier", "starfire_elemental")
         or type_key in CONSTRUCT_SOLDIER_TYPE_KEYS
         or type_key in UNDEAD_SOLDIER_TYPE_KEYS
     ):
@@ -7491,6 +7502,7 @@ def sell_or_release_horse(wb: dict) -> tuple[bool, str]:
     _dismount_rider(wb, horse)
     horse["owned"] = False
     horse["upgrades"] = []
+    horse.pop("animal_mutation", None)
     text = "Released the warband's horse."
     add_history(wb, text)
     return True, text
@@ -8518,6 +8530,69 @@ def set_animal_feature(wb: dict, feature_id: str) -> tuple[bool, str]:
     state["feature"] = feature_id
     name = expansions.ANIMAL_FEATURE_BY_ID[feature_id]["name"]
     text = f"{wiz.get('name', 'The wizard')} gained the {name} Animal Feature."
+    add_history(wb, text)
+    return True, text
+
+
+def _normalize_animal_mutation(target: dict) -> None:
+    value = target.get("animal_mutation")
+    if not isinstance(value, str) or value not in expansions.ANIMAL_MUTATION_BY_ID:
+        target.pop("animal_mutation", None)
+
+
+def _animal_mutation_target(
+    wb: dict, kind: str, soldier_id: str | None
+) -> tuple[dict | None, str]:
+    """(record the mutation is stored on, name for the log), or (None, error)."""
+    if kind == "horse":
+        horse = wb.get("horse") or {}
+        if not horse.get("owned"):
+            return None, "The warband doesn't own a horse."
+        return horse, "The warband's horse"
+    soldier = next((s for s in wb.get("soldiers") or [] if s.get("id") == soldier_id), None)
+    if soldier is None:
+        return None, "Soldier not found."
+    type_key = soldier.get("type_key", "")
+    if kind == "companion" and type_key in SOLDIER_COMPANION_BY_TYPE_KEY:
+        name = SOLDIER_COMPANION_BY_TYPE_KEY[type_key]["name"]
+        return soldier.setdefault("companion", {}), f"{soldier.get('name', 'Soldier')}'s {name}"
+    if kind == "soldier" and type_key in ANIMAL_TRAIT_TYPE_KEYS:
+        return soldier, soldier.get("name", "Animal")
+    return None, "Animal Mutation only works on animals."
+
+
+def set_animal_mutation(
+    wb: dict, kind: str, mutation_id: str, soldier_id: str | None = None
+) -> tuple[bool, str]:
+    """Animal Mutation (Into the Breeding Pits) on an animal soldier, a soldier's
+    companion or the horse. Only the choice is stored; the stats follow from it."""
+    hr = wb.get("homerules") or {}
+    book = "Into the Breeding Pits"
+    if book not in enabled_sources(wb) and not hr.get("disable_app_mechanics_enabled"):
+        return False, f"{book} is switched off; enable it under Additional Rules and Homerules first."
+    mutation = expansions.ANIMAL_MUTATION_BY_ID.get(mutation_id)
+    if mutation is None:
+        return False, "Pick what Animal Mutation changes."
+    target, name = _animal_mutation_target(wb, kind, soldier_id)
+    if target is None:
+        return False, name
+    if target.get("animal_mutation"):
+        return False, f"{name} already has an Animal Mutation; an animal may only take one."
+    target["animal_mutation"] = mutation_id
+    text = f"{name} gained an Animal Mutation: {mutation['effect']}"
+    add_history(wb, text)
+    return True, text
+
+
+def remove_animal_mutation(
+    wb: dict, kind: str, soldier_id: str | None = None
+) -> tuple[bool, str]:
+    target, name = _animal_mutation_target(wb, kind, soldier_id)
+    if target is None:
+        return False, name
+    if not target.pop("animal_mutation", None):
+        return False, "No Animal Mutation to remove."
+    text = f"Removed {name}'s Animal Mutation."
     add_history(wb, text)
     return True, text
 

@@ -2,6 +2,7 @@
 {% from "_spell_codex.html" import spell_codex %}
 {% from "_loot_picker.html" import loot_picker_row with context %}
 {% from "_mutation_picker.html" import mutation_picker, mutated_badge with context %}
+{% from "_animal_mutation_picker.html" import animal_mutation_badge with context %}
 {% from "_construct_modification_picker.html" import construct_modification_picker, construct_modification_badge with context %}
 {% from "_permanent_injury_picker.html" import permanent_injury_picker, permanent_injury_badge with context %}
 {% block title %}{{ wb.name }} · Frostgrave{% endblock %}
@@ -1141,10 +1142,10 @@
               <p class="muted">Stats synced from wizard (starting H12 when wizard is H14)</p>
               {% set ap_eff = apprentice_effective_stats(wb) %}
               <div class="stat-row">
-                <div class="stat-pill"><span class="label">Move</span><span class="value">{% if ap_mounted %}{{ unmounted_stats.move }}{% else %}{{ ap_eff.move }}{% endif %}{% if ap_mounted %} <span class="muted">({{ ap_eff.move }})</span>{% endif %}</span></div>
+                <div class="stat-pill"><span class="label">Move</span><span class="value">{% if ap_mounted %}{{ unmounted_stats.move }}{% else %}{{ ap_eff.move }}{% endif %}{% if wizard_state_bonus.move %}*{% endif %}{% if ap_mounted %} <span class="muted">({{ ap_eff.move }})</span>{% endif %}</span></div>
                 <div class="stat-pill"><span class="label">Fight</span><span class="value">{% if ap_mounted %}{{ format_stat(unmounted_stats.fight) }}{% else %}{{ format_stat(ap_eff.fight) }}{% endif %}{% if ap_mounted %} <span class="muted">({{ format_stat(ap_eff.fight) }})</span>{% endif %}</span></div>
                 <div class="stat-pill"><span class="label">Shoot</span><span class="value">{{ format_stat(ap_eff.shoot) }}</span></div>
-                <div class="stat-pill"><span class="label">Armour</span><span class="value">{% if ap_mounted %}{{ unmounted_stats.armour }}{% else %}{{ ap_eff.armour }}{% endif %}{% if ap_mounted %} <span class="muted">({{ ap_eff.armour }})</span>{% endif %}</span></div>
+                <div class="stat-pill"><span class="label">Armour</span><span class="value">{% if ap_mounted %}{{ unmounted_stats.armour }}{% else %}{{ ap_eff.armour }}{% endif %}{% if wizard_state_bonus.armour %}*{% endif %}{% if ap_mounted %} <span class="muted">({{ ap_eff.armour }})</span>{% endif %}</span></div>
                 <div class="stat-pill"><span class="label">Will</span><span class="value">{{ format_stat(ap_eff.will) }}</span></div>
                 <div class="stat-pill"><span class="label">Health</span><span class="value">{{ ap_eff.health }}</span></div>
               </div>
@@ -1275,9 +1276,9 @@
               <div class="form-row inline">
                 <div>
                   <label for="feature">Animal Feature</label>
-                  <select id="feature" name="feature">
+                  <select id="feature" name="feature" data-desc-target="feature-desc">
                     {% for f in ANIMAL_FEATURES %}
-                      <option value="{{ f.id }}" {% if wizard_state.feature == f.id %}selected{% endif %}>{{ f.name }}</option>
+                      <option value="{{ f.id }}" data-desc="{{ f.effect }}" {% if wizard_state.feature == f.id %}selected{% endif %}>{{ f.name }}</option>
                     {% endfor %}
                   </select>
                 </div>
@@ -1286,6 +1287,8 @@
                   <button class="btn secondary" type="submit">Set feature</button>
                 </div>
               </div>
+              <p class="muted" id="feature-desc" style="font-size:0.85rem">{{ (animal_feature or ANIMAL_FEATURES[0]).effect }}</p>
+              <p class="muted" style="font-size:0.85rem">Applies to the wizard and his apprentice.</p>
             </form>
           {% endif %}
         {% endif %}
@@ -2546,6 +2549,7 @@
                     {% endif %}
                     {{ permanent_injury_badge(s.permanent_injuries) }}
                     {{ construct_modification_badge(s) }}
+                    {% if s.type_key in ANIMAL_TRAIT_TYPE_KEYS %}{{ animal_mutation_badge('soldier', s.animal_mutation, s.id) }}{% endif %}
                     {% if s.giant_blooded %}<span class="badge" title="Blood Legacy's Giant-Blooded: -1 Move, -2 Will, +2 Health, Giant-Blooded trait">giant-blooded</span>{% endif %}
                     {% if s.thrall %}<span class="badge" title="Blood Legacy's Thralldom: hired free at -1 Will">thrall</span>{% endif %}
                     {% if s.at_inn %}<span class="badge" title="Staying at the Inn: on the roster, but misses the next game">at the inn</span>{% endif %}
@@ -2739,6 +2743,7 @@
               {% endif %}
               {% set companion = SOLDIER_COMPANION_BY_TYPE_KEY.get(s.type_key) %}
               {% if companion %}
+                {% set companion_line = companion_stats(s, companion) %}
                 {% set companion_src = portrait_src((s.get('companion') or {}).get('portrait'), 'companion', companion.portrait_key) %}
                 <tr class="companion-row status-{{ s.status }}" style="font-size:0.85em">
                   <td></td>
@@ -2759,14 +2764,17 @@
                     </form>
                   </td>
                   <td style="padding-left:1.25rem">↳ <strong>{{ companion.name }}</strong> <span class="muted">({{ s.name }}'s companion)</span></td>
-                  <td><span class="badge">animal</span></td>
+                  <td>
+                    <span class="badge">animal</span>
+                    {{ animal_mutation_badge('companion', (s.get('companion') or {}).get('animal_mutation'), s.id) }}
+                  </td>
                   <td></td>
-                  <td>{{ companion.stats.move }}</td>
-                  <td>{{ format_stat(companion.stats.fight) }}</td>
-                  <td>{{ format_stat(companion.stats.shoot) }}</td>
-                  <td>{{ companion.stats.armour }}</td>
-                  <td>{{ format_stat(companion.stats.will) }}</td>
-                  <td>{{ companion.stats.health }}</td>
+                  <td>{{ companion_line.move }}</td>
+                  <td>{{ format_stat(companion_line.fight) }}</td>
+                  <td>{{ format_stat(companion_line.shoot) }}</td>
+                  <td>{{ companion_line.armour }}</td>
+                  <td>{{ format_stat(companion_line.will) }}</td>
+                  <td>{{ companion_line.health }}</td>
                   <td></td>
                   <td></td>
                 </tr>
@@ -3111,7 +3119,7 @@
     <details class="ref-panel" id="hire-temporary-member-panel">
       <summary>Hire Temporary Member</summary>
       <p class="muted" style="font-size:0.85rem">
-        Bookkeeping for Raise Zombie / Summon Demon, not a purchase — free, doesn't count against the
+        Bookkeeping for Raise Zombie, Summon Demon and similar spells, not a purchase — free, doesn't count against the
         soldier or specialist limit above, and joins the roster table like any other soldier (sorted to
         the bottom). Up to {{ temporary_member_limit }} temporary members in the Warband at once
         ({{ temporary_member_count }}/{{ temporary_member_limit }} now) are allowed by this App,
@@ -3637,6 +3645,10 @@
             Armour {{ hrs.armour }}, Will {{ format_stat(hrs.will) }},
             Health {{ hrs.health }}.
           </p>
+          {{ animal_mutation_badge('horse', wb.horse.animal_mutation) }}
+          {% if wb.horse.animal_mutation or animal_mutation_offered %}
+            <p class="muted" style="font-size:0.85rem">Animal Mutation changes the riderless stats, not the rider's.</p>
+          {% endif %}
           {# The three buttons share one row, so each points at its own standalone
              form via form="" — nesting them inside the mount form would silently
              mis-submit (see CLAUDE.md). The mount selects do the same. #}
@@ -4234,21 +4246,18 @@
       <div class="limit">Location: <strong>{{ base.location_name }}</strong></div>
       <div class="limit">Resources: {{ base.resources|length }}</div>
     </div>
-    {% if base.location_key != 'none' %}
-      <p class="muted" style="margin-top:0.5rem">{{ base.location_effects }}</p>
-    {% endif %}
-
     <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}" style="margin-top:1rem">
       <input type="hidden" name="action" value="set_base_location" />
       <div class="form-row">
         <label for="location">Base location</label>
-        <select id="location" name="location">
+        <select id="location" name="location" data-desc-target="location-desc">
           {% for key, loc in base_locations.items() %}
-            <option value="{{ key }}" {% if key == base.location_key %}selected{% endif %}>
+            <option value="{{ key }}" data-desc="{{ loc.effects }}" {% if key == base.location_key %}selected{% endif %}>
               {{ loc.name }}
             </option>
           {% endfor %}
         </select>
+        <p class="muted" id="location-desc" style="margin-top:0.5rem">{{ base_locations[base.location_key].effects }}</p>
       </div>
       <button class="btn" type="submit">Save base location</button>
     </form>
@@ -4868,6 +4877,13 @@
 
   {% include "_tab_view.html" %}
 
+  <script>
+    document.addEventListener('change', function (e) {
+      var id = e.target.dataset && e.target.dataset.descTarget;
+      var out = id && document.getElementById(id);
+      if (out) out.textContent = e.target.selectedOptions[0].dataset.desc || '';
+    });
+  </script>
   <script>
     // Wizard & Apprentice in tab layout: figures open, extras as sub-tabs.
     document.addEventListener('DOMContentLoaded', function () {

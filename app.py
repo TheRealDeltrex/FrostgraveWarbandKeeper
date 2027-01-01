@@ -32,6 +32,7 @@ import expansions
 import paths
 from frostgrave_data import (
     ALIGNED_SCHOOL_SPELLS,
+    ANIMAL_TRAIT_TYPE_KEYS,
     APPRENTICE_COST,
     BASE_LOCATIONS,
     BASE_RESOURCES,
@@ -285,6 +286,7 @@ from warband_store import (
     recompute_spell_cns,
     record_game_loot,
     record_monster_kill,
+    remove_animal_mutation,
     remove_apprentice_mutation,
     remove_apprentice_permanent_injury,
     remove_apprentice_prosthetic_upgrade,
@@ -327,6 +329,7 @@ from warband_store import (
     sell_or_remove_base_resource,
     sell_supply_points,
     set_animal_feature,
+    set_animal_mutation,
     set_base_location,
     set_brewery_will,
     set_giant_blooded_pending,
@@ -520,6 +523,10 @@ app.jinja_env.globals.update(
     LICH_FORBIDDEN_SPELLS=expansions.LICH_FORBIDDEN_SPELLS,
     BEASTCRAFTER_TIERS=expansions.BEASTCRAFTER_TIERS,
     ANIMAL_FEATURES=expansions.ANIMAL_FEATURES,
+    ANIMAL_MUTATIONS=expansions.ANIMAL_MUTATIONS,
+    ANIMAL_MUTATION_BY_ID=expansions.ANIMAL_MUTATION_BY_ID,
+    ANIMAL_TRAIT_TYPE_KEYS=ANIMAL_TRAIT_TYPE_KEYS,
+    companion_stats=expansions.companion_stats,
     ANIMAL_FEATURE_BY_ID=expansions.ANIMAL_FEATURE_BY_ID,
     PACT_SACRIFICES=expansions.PACT_SACRIFICES,
     PACT_BOONS=expansions.PACT_BOONS,
@@ -1787,6 +1794,8 @@ def warband_view(warband_id: str) -> str:
         wizard_display_stats=wizard_effective_stats(wb),
         wizard_state_bonus=expansions.wizard_state_stat_bonus(wb),
         beastcrafter_tier=expansions.beastcrafter_tier(wb),
+        animal_feature=expansions.animal_feature(wb),
+        animal_mutation_offered=expansions.animal_mutation_offered(wb),
         pact_tiers=expansions.pact_tiers(wb),
         can_advance_beastcrafter=expansions.can_advance_beastcrafter(wb),
         can_add_pact_tier=expansions.can_add_pact_tier(wb),
@@ -2236,6 +2245,23 @@ def _act_advance_beastcrafter(wb: dict) -> tuple[bool, str]:
 @register_action("set_animal_feature")
 def _act_set_animal_feature(wb: dict) -> tuple[bool, str]:
     return set_animal_feature(wb, request.form.get("feature") or "")
+
+
+@register_action("set_animal_mutation")
+def _act_set_animal_mutation(wb: dict) -> tuple[bool, str]:
+    return set_animal_mutation(
+        wb,
+        request.form.get("target") or "",
+        request.form.get("animal_mutation") or "",
+        request.form.get("soldier_id"),
+    )
+
+
+@register_action("remove_animal_mutation")
+def _act_remove_animal_mutation(wb: dict) -> tuple[bool, str]:
+    return remove_animal_mutation(
+        wb, request.form.get("target") or "", request.form.get("soldier_id")
+    )
 
 
 @register_action("add_pact_tier")

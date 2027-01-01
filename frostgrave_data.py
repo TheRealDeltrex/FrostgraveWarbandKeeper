@@ -1812,6 +1812,24 @@ SOLDIERS: dict[str, dict] = {
         "notes": "Joins via Illusionary Soldier as a temporary member; takes the Move/Fight/Shoot/Armour/Will of a chosen core soldier type (any but the Apothecary) but always has 1 Health.",
         "description": "Conjured by the Illusionary Soldier spell as a temporary member of the warband — not a permanent hire, and doesn't count against the soldier or specialist limit. Chosen at hire to look and fight like any core soldier type except the Apothecary, copying that type's Move, Fight, Shoot, Armour, and Will — but it always has only 1 Health, since it's an illusion rather than a real body. Destroyed automatically if it ever fights a creature with True Sight.",
     },
+    "starfire_elemental": {
+        "name": "Starfire Elemental",
+        "cost": 0,
+        "category": "temporary",
+        "source": "The Maze of Malcor",
+        "temporary": True,
+        "temporary_group": "starfire",
+        "requires_spell": "Shape Starfire Elemental",
+        "move": 5,
+        "fight": 7,
+        "shoot": 0,
+        "armour": 6,
+        "will": 5,
+        "health": 1,
+        "gear": "—",
+        "notes": "Joins via Shape Starfire Elemental as a temporary member. Levitate; See Through Terrain; Immune to Normal Weapons; Destroyed if Inflicts Damage; Limited Spell Immunity.",
+        "description": "Placed by the Shape Starfire Elemental spell as a temporary member of the warband — not a permanent hire, and doesn't count against the soldier or specialist limit. It moves during the soldier phase; any effect that cancels magic, such as Dispel, can turn it into an uncontrolled creature. Nothing blocks its line of sight, and difficult terrain and climbing never reduce its movement. Immune to normal weapons. If it damages an opponent in hand-to-hand combat it is immediately removed from play. Immune to Mind Control, Beauty, Invisibility, Monstrous Form, Bones of the Earth and Possess.",
+    },
     # Joins through a pact boon rather than a spell — gated in expansions.py.
     "chilopendra": {
         "name": "Chilopendra",
@@ -2957,6 +2975,12 @@ SOLDIER_ABILITIES: dict[str, str] = {
     "raised_armoured_skeleton": (
         f'{_UNDEAD} Pack Hunter: activates and moves with other armoured skeletons in base contact.'
     ),
+    "starfire_elemental": (
+        "Levitate: no movement penalty for climbing or rough ground. See Through Terrain: nothing "
+        "blocks its line of sight. Immune to normal weapons. Removed from play if it damages an "
+        "opponent in hand-to-hand combat. Immune to Mind Control, Beauty, Invisibility, Monstrous "
+        "Form, Bones of the Earth and Possess."
+    ),
     "animated_skull": f"{_UNDEAD} Levitate: no movement penalty for climbing or rough ground. Only one at a time.",
     "summoned_imp": f"{_DEMON} {_SUMMONED_DEMON}",
     "summoned_minor_demon": f"{_DEMON} {_SUMMONED_DEMON}",
@@ -3202,7 +3226,9 @@ def _type_keys_with_trait(prefix: str) -> frozenset[str]:
 # a shapeshifted human, not a beast, so it stays on the human name pool
 # (the default _next_type_name() falls through to).
 _NON_TRAIT_TAGGED_BEAST_TYPE_KEYS = frozenset({"snow_troll", "foulhorn"})
-ANIMAL_SOLDIER_TYPE_KEYS = _type_keys_with_trait("Animal:") | _NON_TRAIT_TAGGED_BEAST_TYPE_KEYS
+# The book's own Animal trait: what Animal Mutation may be cast on.
+ANIMAL_TRAIT_TYPE_KEYS = _type_keys_with_trait("Animal:")
+ANIMAL_SOLDIER_TYPE_KEYS = ANIMAL_TRAIT_TYPE_KEYS | _NON_TRAIT_TAGGED_BEAST_TYPE_KEYS
 DEMON_SOLDIER_TYPE_KEYS = _type_keys_with_trait("Demon:")
 CONSTRUCT_SOLDIER_TYPE_KEYS = _type_keys_with_trait("Construct:")
 # "vampire" (The Red King's Undead specialist soldier, distinct from the
@@ -3456,6 +3482,7 @@ TEMPORARY_ORDER = [
     "summoned_imp",
     "summoned_minor_demon",
     "summoned_major_demon",
+    "starfire_elemental",
 ]
 
 

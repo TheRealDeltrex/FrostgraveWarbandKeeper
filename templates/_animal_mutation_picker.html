@@ -1,0 +1,26 @@
+{# Animal Mutation (Into the Breeding Pits): one pick per animal. target is
+   "soldier", "companion" (a soldier's own, e.g. the blood crow) or "horse". #}
+{% macro animal_mutation_badge(target, current, soldier_id='') %}
+  {% if current or animal_mutation_offered %}
+    <details style="display:block">
+      <summary class="badge" title="Animal Mutation — click to {{ 'view' if current else 'add one' }}">{{ 'animal mutation' if current else '+ animal mutation' }}</summary>
+      <form method="post" action="{{ url_for('warband_update', warband_id=wb.id) }}" class="stack-sm" style="margin-top:0.4rem;max-width:26rem">
+        <input type="hidden" name="target" value="{{ target }}" />
+        {% if soldier_id %}<input type="hidden" name="soldier_id" value="{{ soldier_id }}" />{% endif %}
+        {% if current %}
+          <input type="hidden" name="action" value="remove_animal_mutation" />
+          <p class="muted" style="font-size:0.8rem;margin:0">{{ ANIMAL_MUTATION_BY_ID[current].effect }}</p>
+          <div class="actions"><button class="btn danger small" type="submit">Remove</button></div>
+        {% else %}
+          <input type="hidden" name="action" value="set_animal_mutation" />
+          <select name="animal_mutation" aria-label="Animal Mutation" required>
+            <option value="">— pick —</option>
+            {% for m in ANIMAL_MUTATIONS %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+          </select>
+          <p class="muted" style="font-size:0.8rem;margin:0">Permanent, once per animal, always with -1 Will.</p>
+          <div class="actions"><button class="btn secondary small" type="submit">Add mutation</button></div>
+        {% endif %}
+      </form>
+    </details>
+  {% endif %}
+{% endmacro %}
